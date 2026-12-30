@@ -273,7 +273,7 @@
   /* ---------- Hojas (formularios) ---------- */
   const hoja = $('#hoja'); let hojaAct = null;
   const cab = t => `<div class="fila sep"><h2 id="hojaTitulo">${t}</h2><button class="cierra" type="button" data-cerrar aria-label="Cerrar">${equis}</button></div>`;
-  const campo = (id, t, v = '', x = '', nota = '') => `<label class="campo" for="${id}">${t}<input id="${id}" value="${esc(v)}" autocomplete="off" ${x}>${nota ? `<small>${nota}</small>` : ''}</label>`;
+  const campo = (id, t, v = '', x = '', nota = '') => `<label class="campo" for="${id}">${t}<input id="${id}" value="${esc(v)}" autocomplete="off" spellcheck="false" ${x}>${nota ? `<small>${nota}</small>` : ''}</label>`;
   const din = 'inputmode="decimal" placeholder="0"', monto = (v = '') => `<label class="monto" for="fMonto">S/<input id="fMonto" ${din} autocomplete="off" aria-label="Monto en soles" value="${v}"></label>`;
   const seg = (n, op, v) => `<div class="seg">${op.map(([k, t]) => `<label><input type="radio" id="${n}-${k}" name="${n}" value="${k}" ${k === v ? 'checked' : ''}><span>${t}</span></label>`).join('')}</div>`;
   const chips = (n, op, v) => `<div class="chips ${n === 'fCat' && Escena.lista ? 'cuadros' : ''}">${op.map((t, i) => `<label><input type="radio" id="${n}-${i}" name="${n}" value="${esc(t)}" ${t === v ? 'checked' : ''}><span>${n === 'fCat' ? ico(deCat(t)) : ''}${esc(t)}</span></label>`).join('')}</div>`;
@@ -565,7 +565,7 @@
     // En el celular primero se instala: en iPhone, lo anotado en Safari no pasa a la app instalada
     const instala = () => {
       const comp = '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 15V3M8 7l4-4 4 4M6 11H5v10h14V11h-1"/></svg>', mas = '<svg aria-hidden="true" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="4"/><path d="M12 8.500v7M8.500 12h7"/></svg>', pts = '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 5v.1M12 12v.1M12 19v.1" stroke-width="3.500"/></svg>';
-      const pasos = App.ios ? [[comp, 'Toca <b>Compartir</b>. Si no lo ves, está en los tres puntos.'], [mas, 'Elige <b>Agregar a inicio</b>.']] : App.oferta ? [] : [[pts, 'Toca los <b>tres puntos</b> del navegador.'], [mas, 'Elige <b>Instalar app</b> o <b>Agregar a pantalla principal</b>.']];
+      const pasos = App.ios ? [[comp, 'Toca <b>Compartir</b>. Si no lo ves, está en el botón ≡ o en los tres puntos, junto a la dirección.'], [mas, 'Elige <b>Agregar a Inicio</b>. Si no aparece, toca <b>Ver más</b>.']] : App.oferta ? [] : [[pts, 'Toca los <b>tres puntos</b> del navegador.'], [mas, 'Elige <b>Instalar app</b> o <b>Agregar a pantalla principal</b>.']];
       $('#inicio').innerHTML = `<form novalidate><h1>Instálalo en tu celular</h1><p>Queda con su icono y funciona sin internet.</p>${pasos.length ? `<ol class="pasos">${pasos.map(p => `<li>${p[0]}<span>${p[1]}</span></li>`).join('')}<li><img src="iconos/icono-192.png" alt="" width="34" height="34"><span>Abre <b>Hangar</b> desde su icono, la primera vez con internet.</span></li></ol>` : '<button class="btn rojo ancho" type="button" id="oInst">Instalar</button>'}<button class="liga" type="button" id="oWeb">Seguir sin instalar</button></form>`;
       const f = $('#inicio form'); document.body.style.setProperty('--alto', f.offsetHeight + 'px'); Escena.poner({ piezas: L.PIEZAS.map(p => ({ id: p.id, estado: 'falta' })), pct: 0, tono: 0, enemigo: null, drones: [] });
       if ($('#oInst')) $('#oInst').onclick = () => App.instalar(); $('#oWeb').onclick = () => { ob.web = true; pinta(); };
@@ -609,7 +609,9 @@
     previo = p && (p.tab || p.ob) ? p : null; window.claude?.hot?.snapshot?.(() => ({ tab, hoja: hojaAct, campos: hojaAct ? leerCampos() : null, ob }));
     ir('hangar'); arrastrable(); $('#obra').onclick = () => Escena.saltarObra(); Escena.iniciar($('#cv'), decir, n => son[n]?.()).then(() => { if (cfg && !ob && !peleando) { pintar(); recordar(); } calentar(); }).catch(() => { $('#sin3d').hidden = false; });
     setInterval(() => { if (hoy() !== dia) { if (verMes === dia.slice(0, 7)) verMes = hoy().slice(0, 7); dia = hoy(); pintar(); } }, 60000);
-    addEventListener('resize', () => { if (ob) document.body.style.setProperty('--alto', innerWidth >= 900 ? '0px' : ($('#inicio form')?.offsetHeight || 0) + 'px'); else if (!peleando) Escena.activar(tab === 'hangar' || innerWidth >= 900); });
+    const mide = () => { if (ob) document.body.style.setProperty('--alto', innerWidth >= 900 ? '0px' : ($('#inicio form')?.offsetHeight || 0) + 'px'); };
+    document.fonts?.ready.then(mide); document.fonts?.addEventListener?.('loadingdone', mide);
+    addEventListener('resize', () => { if (ob) mide(); else if (!peleando) Escena.activar(tab === 'hangar' || innerWidth >= 900); });
     if (App.activa) {
       App.cuidar(); App.oir(() => { let ya; try { ya = localStorage.getItem('hangar-guardado'); if (App.lista && !ya && (App.instalada || !App.movil)) { localStorage.setItem('hangar-guardado', '1'); tostada('Listo: ya puedes usarlo sin internet'); } } catch {} });
       return usar(bdMemoria('hangar-datos'), 'local');

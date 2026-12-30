@@ -11,7 +11,11 @@ const App = (() => {
   // Se guarda en segundo plano. Si hay una versión nueva, queda lista para la próxima vez que se abra.
   function preparar() {
     if (!activa || !('serviceWorker' in navigator)) return;
-    navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(() => {});
+    navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(r => {
+      // El navegador no siempre revisa solo si hay versión nueva: se le pide al abrir y al volver a la app
+      let ultima = 0; const revisa = () => { if (document.hidden || !navigator.onLine || Date.now() - ultima < 6e5) return; ultima = Date.now(); r.update().catch(() => {}); };
+      revisa(); document.addEventListener('visibilitychange', revisa);
+    }).catch(() => {});
     navigator.serviceWorker.ready.then(() => { lista = true; avisa(); });
   }
   return { version, activa, ios, movil, instalada, get lista() { return lista; }, get oferta() { return !!oferta; }, oir(f) { oyen.push(f); }, preparar,
