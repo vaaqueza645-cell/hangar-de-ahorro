@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="es" data-app="f6ccbfa4">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0a3b3d">
+<meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Hangar">
+<meta name="robots" content="noindex, nofollow"><meta name="format-detection" content="telephone=no">
+<link rel="manifest" href="app.webmanifest"><link rel="icon" href="iconos/icono-192.png"><link rel="apple-touch-icon" href="iconos/icono-180.png">
+<title>Hangar de ahorro</title>
+<meta name="claude:search" content="Juego de finanzas para el celular. Al anotar gastos, ingresos, ahorros e inversiones reales crece un mini robot 3D que empieza chiquito y se hace fuerte. Cada acción tiene su animación: el ahorro llena una bóveda y ataca al enemigo del mes, el gasto se vuelve un objeto, la inversión despega en un dron. Los gastos programados son monstruos que se debilitan al apartar dinero y se vencen al pagar. Pasarse del límite daña el robot. Cada venta deja un trofeo en una vitrina y hay copas por nivel de ventas del mes. Tiene metas de ahorro chica, mediana y grande, cuentas personal y de empresa, misiones, racha y niveles. App de presupuesto y ahorro gamificada, en español y en soles.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira:wght@400..700&family=Saira+Condensed:wght@600;700;800&display=swap">
+<link rel="stylesheet" href="estilo.css?v=f6ccbfa4">
+</head>
+<body class="cargando">
+<div id="app">
+  <section id="escena" aria-label="Hangar">
+    <canvas id="cv" tabindex="0" role="img" aria-label="Tu robot en 3D. Arrastra o usa las flechas para girarlo."></canvas>
+    <p id="sin3d" hidden>No se pudo cargar el robot en 3D. Tus cuentas funcionan igual.</p>
+    <div id="hud">
+      <button id="btnNivel" class="nivel" type="button"><b id="nNivel">1</b><span><strong id="nRango">Aprendiz</strong><i class="barra"><i id="nXp"></i></i></span></button>
+      <span id="racha"></span>
+      <button id="btnAjustes" class="redondo" type="button" aria-label="Ajustes"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.2"/><circle cx="9" cy="17" r="2.2"/></svg></button>
+    </div>
+    <p id="globo" role="status"></p>
+    <div id="obra" hidden><p id="oTit"></p><b id="oMonto"></b><p id="oSub"></p><button type="button" id="oSalta">Saltar</button></div>
+    <div id="pelea" hidden></div>
+    <div id="sala" hidden></div>
+    <div id="telon" hidden aria-hidden="true"></div>
+  </section>
+  <main id="panel">
+    <p id="aviso" hidden></p>
+    <section id="t-hangar" class="tab"></section>
+    <section id="t-cuentas" class="tab" hidden></section>
+    <section id="t-misiones" class="tab" hidden></section>
+    <section id="t-inversiones" class="tab" hidden></section>
+  </main>
+  <nav aria-label="Secciones">
+    <button type="button" data-tab="hangar"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 20V9l9-5 9 5v11M7 20v-8h10v8M7 16h10"/></svg>Hangar</button>
+    <button type="button" data-tab="cuentas"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 3h14v18l-3-2-2 2-2-2-2 2-2-2-3 2zM9 8h6M9 12h6"/></svg>Cuentas</button>
+    <button type="button" id="btnAnotar"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg><span>Anotar</span></button>
+    <button type="button" data-tab="misiones"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4"/><path d="M12 1.5v5M12 17.5v5M1.5 12h5M17.5 12h5"/></svg>Batallas</button>
+    <button type="button" data-tab="inversiones"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 8h6M15 8h6M6 8v3h12V8M9 11v5h6v-5M12 16v4"/></svg>Inversiones</button>
+  </nav>
+</div>
+<div id="inicio" hidden></div>
+<dialog id="hoja" aria-labelledby="hojaTitulo"></dialog>
+<div id="tostada" role="status" aria-live="polite"></div>
+<div id="carga"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M14.5 1.5 4.6 13.2h5.6L7.9 22.5 19.4 9.8h-6z"/></svg><p id="cargaTxt">Abriendo el hangar…</p><i aria-hidden="true"></i></div>
+<script src="app.js?v=f6ccbfa4"></script>
+<script src="logica.js?v=f6ccbfa4"></script>
+<script src="modelos.js?v=f6ccbfa4"></script>
+<script src="robot.js?v=f6ccbfa4"></script>
+<script src="poderes.js?v=f6ccbfa4"></script>
+<script src="escena.js?v=f6ccbfa4"></script>
+<script src="juego.js?v=f6ccbfa4"></script>
+</body>
+</html>
