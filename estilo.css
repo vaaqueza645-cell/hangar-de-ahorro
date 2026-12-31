@@ -172,3 +172,6 @@ nav{border-top:3px solid var(--tinta)}nav::before{background:#1c3fb4}#btnAnotar{
 .dano{-webkit-text-stroke:12px var(--tinta);color:#fff27a}#pelea .poder{-webkit-text-stroke:11px var(--tinta);color:var(--maiz)}
 .trio .num{white-space:nowrap}
 @media(max-width:350px){#hud{gap:6px}.nivel{padding-right:9px;gap:7px}.nivel .barra{width:58px}#racha{font-size:13px;padding:5px 8px}.trio{gap:8px}.trio .num{font-size:21px}nav button{font-size:11.5px}}
+
+/* Agregar dinero a una inversión */
+.inv .acc{flex-wrap:wrap}.inv .acc .btn{min-height:46px;padding:8px 14px;font-size:16px;flex:1 1 auto;white-space:nowrap}.suma{text-align:center;margin-top:-6px}.suma .num{font-size:20px}.aportes{gap:0}.aportes li{padding:8px 0;border-top:1px solid var(--linea)}.aportes li:first-child{border:0}.aportes .num{font-size:20px}

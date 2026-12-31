@@ -70,18 +70,23 @@ const Logica = (() => {
   }
   const limite = (cfg, mes, cuenta) => num(planDe(cfg, mes)[cuenta]) * fraccion(cfg, mes);
 
+  // Lo que se agregó después de abrir la inversión: [{ k, monto, fecha, creado, lugar, unidades }]
+  const aportes = i => Array.isArray(i.aportes) ? i.aportes.filter(a => a && num(a.monto) > 0 && a.fecha) : [];
+  const puestoEn = i => Math.round((num(i.monto) + aportes(i).reduce((s, a) => s + num(a.monto), 0)) * 100) / 100;
   function valorInversion(i, hoy) {
+    const puesto = puestoEn(i);
     if (i.tipo === 'mercaderia') {
       const u = Math.max(1, num(i.unidades)), v = Math.min(u, num(i.vendidas));
-      return { puesto: num(i.monto), recuperado: num(i.monto) * v / u, gana: num(i.ganancia), activa: v < u && !i.fin, quedan: u - v };
+      return { puesto, recuperado: puesto * v / u, gana: num(i.ganancia), activa: v < u && !i.fin, quedan: u - v };
     }
     if (i.tipo === 'deposito') {
-      const d = Math.max(0, Math.min(dias(i.fecha, hoy), num(i.plazo) || 1e6));
-      const gana = num(i.monto) * (Math.pow(1 + num(i.tasa) / 100, d / 365) - 1);
-      const vence = i.plazo ? sumar(i.fecha, i.plazo) : null;
-      return { puesto: num(i.monto), gana, activa: !i.fin, vence, faltan: vence ? dias(hoy, vence) : null, pct: i.plazo ? d / i.plazo : 0 };
+      const vence = i.plazo ? sumar(i.fecha, i.plazo) : null, tope = vence && vence < hoy ? vence : hoy;
+      // Cada parte gana interés desde el día en que entró; la fecha de vencimiento no cambia
+      const interes = (monto, desde) => num(monto) * (Math.pow(1 + num(i.tasa) / 100, Math.max(0, dias(desde, tope)) / 365) - 1);
+      const d = Math.max(0, dias(i.fecha, tope)), gana = aportes(i).reduce((s, a) => s + interes(a.monto, a.fecha < i.fecha ? i.fecha : a.fecha), interes(i.monto, i.fecha));
+      return { puesto, gana, activa: !i.fin, vence, faltan: vence ? dias(hoy, vence) : null, pct: i.plazo ? d / i.plazo : 0 };
     }
-    return { puesto: num(i.monto), gana: num(i.valor ?? i.monto) - num(i.monto), activa: !i.fin };
+    return { puesto, gana: num(i.valor ?? puesto) - puesto, activa: !i.fin };
   }
 
   // Gastos programados: cada pago pendiente es un monstruo. La clave del periodo no cambia si mueves el día.
@@ -135,6 +140,7 @@ const Logica = (() => {
     // Solo depósitos y fondos anotados con su lugar. Los lotes de figuras se pagan con el dinero de reponer, que va aparte.
     for (const i of invs) if (i.tipo !== 'mercaderia') {
       if (i.lugar && cent(i.monto) > 0) pon(i.creado, i.fecha, { id: 'i:' + i.id, v: cent(i.monto), lugar: i.lugar });
+      for (const a of aportes(i)) if (a.lugar) pon(a.creado, a.fecha, { id: 'i:' + i.id + ':' + a.k, v: cent(a.monto), lugar: a.lugar });
       if (i.fin && i.vueltaEn && cent(i.vuelta) > 0) pon(i.vueltaEn, i.fin, { entra: true, id: 'v:' + i.id, nombre: i.nombre, tipo: 'inversion', v: cent(i.vuelta), lugar: i.vueltaLugar || 'yape' });
     }
     for (const c of cont) ev.push({ t: c.desde, k: 1, conteo: c });
@@ -286,6 +292,6 @@ const Logica = (() => {
     const n = i >= 0 && dec.length >= 1 && dec.length <= 2 ? Number(t.slice(0, i).replace(/[.,]/g, '') + '.' + dec) : Number(t.replace(/[.,]/g, ''));
     return Math.round(n * 100) / 100;
   }
-  return { TROFEOS, COPAS, trofeoDe, metasVenta, PIEZAS, ATAQUES, MONSTRUOS, bichoDe, programar, periodo, INTERNO, LUGARES, deDonde, origenes, ENEMIGOS, RANGOS, calcular, consejos, leerMonto, planDe, limite, valorInversion, aFecha, deFecha, sumar, dias, mesMas, lunes, diasMes };
+  return { TROFEOS, COPAS, trofeoDe, metasVenta, PIEZAS, ATAQUES, MONSTRUOS, bichoDe, programar, periodo, INTERNO, LUGARES, deDonde, origenes, ENEMIGOS, RANGOS, calcular, consejos, leerMonto, aportes, puestoEn, planDe, limite, valorInversion, aFecha, deFecha, sumar, dias, mesMas, lunes, diasMes };
 })();
 if (typeof module !== 'undefined') module.exports = Logica;
