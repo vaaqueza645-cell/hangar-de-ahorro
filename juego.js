@@ -156,8 +156,9 @@
       ${E.origen.lugares ? '' : `<div class="cuanto"><p><b>¿De dónde sale tu dinero?</b> Pon cuánto tienes en Yape y en el banco, y en cada gasto verás de qué venta salió.</p><button class="btn" type="button" data-ac="conteo">Ponerlo</button></div>`}
       ${comp ? `<div class="vacio"><h2>${r} está completo</h2><p>Juntaste ${S(E.guardado)} para ${esc(E.meta.nombre)}. Ya puedes comprarlo.</p><button class="btn rojo" type="button" data-ac="nuevaMeta">Empezar otra meta</button></div>` : ''}
       <div class="bloque">
-        <div class="hoy ${libre < 0 ? 'mal' : ''}"><p>${libre < 0 ? 'Hoy te pasaste por' : 'Hoy puedes gastar'}<span class="num" data-k="libre" data-n="${Math.abs(Math.round(libre * 10) / 10)}">${S(Math.abs(Math.round(libre * 10) / 10))}</span></p><p class="suave" style="text-align:end">Quedan ${S(Math.max(0, E.limite - E.usado - E.reserva))}<br>para ${E.restan} ${E.restan === 1 ? 'día' : 'días'}</p></div>
-        ${medidor(E.usado, E.limite, E.usado > E.limite)}
+        <div class="hoy ${libre < 0 ? 'mal' : ''}"><p>${libre < 0 ? 'Hoy te pasaste por' : 'Hoy puedes gastar'}<span class="num" data-k="libre" data-n="${Math.abs(Math.round(libre * 10) / 10)}">${S(Math.abs(Math.round(libre * 10) / 10))}</span></p><p class="suave" style="text-align:end">${S(Math.round(E.tuDia * 10) / 10)} por día<br>Mañana se reinicia</p></div>
+        ${medidor(E.hoyGasto, E.diario, libre < 0)}
+        <p class="suave">${E.diario < E.tuDia - .05 ? 'Hoy es menos porque a tu límite del mes le' : 'Este mes te'} quedan ${S(Math.max(0, E.limite - E.usado - E.reserva))}${E.diario < E.tuDia - .05 ? '' : ' de tu límite'}.</p>
         ${E.reserva > 0 ? `<p class="suave">Ya separé ${S(E.reserva)} de tu límite para tus gastos programados.</p>` : ''}
       </div>
       ${comp ? '' : `<button class="btn rojo ancho" type="button" data-ac="guardar">Guardar dinero y atacar</button>`}
@@ -667,7 +668,8 @@
   async function arrancar(p) {
     previo = p && (p.tab || p.ob) ? p : null; window.claude?.hot?.snapshot?.(() => ({ tab, hoja: hojaAct, campos: hojaAct ? leerCampos() : null, ob }));
     ir('hangar'); arrastrable(); $('#obra').onclick = () => Escena.saltarObra(); Escena.iniciar($('#cv'), decir, n => son[n]?.()).then(() => { if (cfg && !ob && !peleando) { pintar(); recordar(); } calentar(); }).catch(() => { $('#sin3d').hidden = false; });
-    setInterval(() => { if (hoy() !== dia) { if (verMes === dia.slice(0, 7)) verMes = hoy().slice(0, 7); dia = hoy(); pintar(); } }, 60000);
+    const otroDia = () => { if (hoy() !== dia) { if (verMes === dia.slice(0, 7)) verMes = hoy().slice(0, 7); dia = hoy(); pintar(); } };
+    setInterval(otroDia, 60000); document.addEventListener('visibilitychange', () => { if (!document.hidden) otroDia(); }); // al volver a la app otro día, se reinicia al instante
     const mide = () => { if (ob) document.body.style.setProperty('--alto', innerWidth >= 900 ? '0px' : ($('#inicio form')?.offsetHeight || 0) + 'px'); };
     document.fonts?.ready.then(mide); document.fonts?.addEventListener?.('loadingdone', mide);
     addEventListener('resize', () => { if (ob) mide(); else if (!peleando) Escena.activar(tab === 'hangar' || innerWidth >= 900); });

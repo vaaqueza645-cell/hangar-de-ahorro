@@ -233,15 +233,15 @@ const Logica = (() => {
     const L = limite(cfg, mes, 'personal'), X = M(mes);
     const hoyGasto = (porDia[hoy] || []).filter(m => m.tipo === 'gasto' && m.cuenta === 'personal' && !m.prog).reduce((s, m) => s + num(m.monto), 0);
     const restan = diasMes(mes) - Number(hoy.slice(8)) + 1, usado = X.personal.desde || 0;
-    // Lo que sobra a fin de mes no es permiso para gastarlo de golpe: tope de 1.5 veces tu día normal.
+    // Monto fijo por día: cada mañana empieza de cero, lo que no gastaste no se suma. Solo baja si al mes ya le queda menos que eso.
     const activos = diasMes(mes) - (ini.slice(0, 7) === mes ? Number(ini.slice(8)) - 1 : 0);
-    const diario = Math.min(Math.max(0, L - reserva - fijoMes) / activos * 1.5, Math.max(0, (L - reserva - (usado - hoyGasto)) / restan));
+    const tuDia = Math.max(0, L - reserva - fijoMes) / activos, diario = Math.min(tuDia, Math.max(0, L - reserva - (usado - hoyGasto)));
 
     const activas = invs.map(i => ({ ...i, v: valorInversion(i, hoy) }));
     const ahorroMes = num(planDe(cfg, mes).ahorro), falta = Math.max(0, num(meta.precio) - guardado);
     return {
       hoy, mes, meta, guardado, falta, pct: Math.min(100, pct), crece, tramo, ganadas, piezas, dano, sueltas, averiada, xp, nivel: nivelP, xpVa: resto, xpPide: pide,
-      rango: [...RANGOS].reverse().find(r => nivelP >= r[0])[1], racha, anotoHoy: !!porDia[hoy], hoyGasto, diario, libreHoy: diario - hoyGasto, restan,
+      rango: [...RANGOS].reverse().find(r => nivelP >= r[0])[1], racha, anotoHoy: !!porDia[hoy], hoyGasto, tuDia, diario, libreHoy: diario - hoyGasto, restan,
       limite: L, usado, limiteEmpresa: limite(cfg, mes, 'empresa'), meses, mesActual: X, enemigo: enemigoDe(mes), vencidos, sanos, misiones: semana(lunes(hoy)), hechas,
       ventas, fuerza, paraCrecer: ganadas >= 8 ? 0 : ganadas === 7 ? falta : montos[ganadas] - fuerza,
       metas: Object.entries(cfg.metas || {}).filter(([id, m]) => id === cfg.metaId || (m.lado && !m.fin && !m.borrada)).map(([id, m]) => { const g = num(m.previo) + (juntado[id] || 0), p = Math.max(1, num(m.precio)); return { ...m, id, principal: id === cfg.metaId, nivel: id === cfg.metaId ? 'grande' : m.nivel, guardado: g, falta: Math.max(0, p - g), pct: Math.max(0, Math.min(100, g / p * 100)) }; }).sort((a, b) => ['chica', 'mediana', 'grande'].indexOf(a.nivel) - ['chica', 'mediana', 'grande'].indexOf(b.nivel)),
