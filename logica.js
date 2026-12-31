@@ -108,18 +108,52 @@ const Logica = (() => {
     return { lista: lista.sort((a, b) => a.vence < b.vence ? -1 : a.vence > b.vence ? 1 : b.monto - a.monto), reserva };
   }
 
-  // Caja registradora: una sola para todo. Se abre contando el dinero que hay; desde ese momento lo anotado la mueve.
-  // Lo que se anota con un día anterior a la apertura ya estaba en ese conteo, así que no la cambia.
-  const INTERNO = 'Retiro de la empresa', redondo = v => Math.round(v * 100) / 100;
-  const cuentaEnCaja = (c, m) => !!c?.desde && String(m.creado || '') > c.desde && m.fecha >= c.dia;
-  function pesoCaja(c, m) { if (!cuentaEnCaja(c, m)) return 0; const v = num(m.monto); return m.tipo === 'ingreso' ? (m.categoria === INTERNO ? 0 : v) : m.tipo === 'retiro' ? v : m.tipo === 'gasto' || m.tipo === 'ahorro' ? -v : 0; }
-  function cajaDe(cfg, movs, invs, apartado) {
-    const c = cfg.caja; if (!c?.desde) return null; const r = { inicial: num(c.inicial), desde: c.desde, dia: c.dia, entro: 0, salio: 0, guardo: 0, invirtio: 0 };
-    for (const m of movs) { const v = pesoCaja(c, m); if (m.tipo === 'ingreso') r.entro += v; else if (m.tipo === 'gasto') r.salio -= v; else r.guardo -= v; }
-    // Depósitos y fondos salen de la caja y vuelven al retirarlos. Los lotes de figuras no: ese dinero es para reponer.
-    for (const i of invs) if (i.tipo !== 'mercaderia') { if (i.caja && cuentaEnCaja(c, i)) r.invirtio += num(i.monto); if (i.fin && i.vueltaEn > c.desde) r.invirtio -= num(i.vuelta); }
-    for (const k of ['entro', 'salio', 'guardo', 'invirtio']) r[k] = redondo(r[k]);
-    r.total = redondo(r.inicial + r.entro - r.salio - r.guardo - r.invirtio); r.apartado = redondo(apartado); r.libre = redondo(r.total - apartado); r.rojo = Math.max(0, -r.total); return r;
+  // De dónde sale el dinero. Cada ingreso es una fuente que se va gastando: primero la venta más antigua que aún tenga
+  // dinero, y si no alcanza se completa con la siguiente. Se sigue el orden en que anotaste, así lo que ya viste no cambia.
+  const INTERNO = 'Retiro de la empresa', LUGARES = { yape: 'Yape o Plin', banco: 'Banco' }, cent = v => Math.round(num(v) * 100) / 100;
+  const MES3 = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'set', 'oct', 'nov', 'dic'];
+  // "Venta de 2 Zoids" se muestra como "2 Zoids"; sin detalle, se nombra por su día
+  const apodo = m => { const t = String(m.detalle || '').replace(/^ventas? de(l)? /i, '').replace(/ \(ganancia\)$/, '').trim(); return t ? t[0].toUpperCase() + t.slice(1) : `${m.categoria === 'Ventas' ? 'Venta' : m.categoria} del ${Number(m.fecha.slice(8))} ${MES3[m.fecha.slice(5, 7) - 1]}`; };
+  const sacaDe = (fuentes, v) => {
+    const r = []; v = cent(v); const vivas = fuentes.filter(f => f.queda > .004).sort((a, b) => (a.id === 'antes') - (b.id === 'antes') || (a.fecha < b.fecha ? -1 : a.fecha > b.fecha ? 1 : a.n - b.n));
+    for (const f of vivas) { if (v < .005) break; const q = Math.min(f.queda, v); v = cent(v - q); f.queda = cent(f.queda - q); r.push({ id: f.id, nombre: f.nombre, tipo: f.tipo, monto: q, queda: f.queda }); }
+    return { partes: r, falta: v };
+  };
+  // El mismo reparto, pero solo para mostrarlo antes de anotar
+  const deDonde = (o, v) => sacaDe(o.fuentes.map(f => ({ ...f })), v);
+  function origenes(cfg, movs, invs) {
+    const cont = Object.values(cfg.conteos || {}).filter(c => c?.desde).sort((a, b) => a.desde < b.desde ? -1 : 1), ev = [];
+    // Lo anotado después de contar, pero de un día anterior, ya estaba dentro de ese conteo.
+    const cuando = (creado, fecha) => { const t = String(creado || fecha), c = cont.find(c => t > c.desde && fecha < c.dia); return c ? [c.desde, 0] : [t, 2]; };
+    const pon = (creado, fecha, x) => { const [t, k] = cuando(creado, fecha); ev.push({ t, k, fecha, ...x }); };
+    for (const m of movs) {
+      const v = cent(m.monto), lugar = LUGARES[m.lugar] ? m.lugar : 'yape'; if (!(v > 0)) continue;
+      if (m.tipo === 'ingreso' && m.categoria !== INTERNO) pon(m.creado, m.fecha, { entra: true, id: m.id, nombre: apodo(m), tipo: m.categoria === 'Ventas' ? 'venta' : 'ingreso', v, lugar });
+      else if (m.tipo === 'retiro') pon(m.creado, m.fecha, { entra: true, id: m.id, nombre: m.detalle?.startsWith('De ') ? 'Ahorro ' + m.detalle.replace(/^D/, 'd') : 'Tu ahorro', tipo: 'retiro', v, lugar });
+      else if (m.tipo === 'gasto' || m.tipo === 'ahorro') pon(m.creado, m.fecha, { id: m.id, v, lugar });
+    }
+    // Solo depósitos y fondos anotados con su lugar. Los lotes de figuras se pagan con el dinero de reponer, que va aparte.
+    for (const i of invs) if (i.tipo !== 'mercaderia') {
+      if (i.lugar && cent(i.monto) > 0) pon(i.creado, i.fecha, { id: 'i:' + i.id, v: cent(i.monto), lugar: i.lugar });
+      if (i.fin && i.vueltaEn && cent(i.vuelta) > 0) pon(i.vueltaEn, i.fin, { entra: true, id: 'v:' + i.id, nombre: i.nombre, tipo: 'inversion', v: cent(i.vuelta), lugar: i.vueltaLugar || 'yape' });
+    }
+    for (const c of cont) ev.push({ t: c.desde, k: 1, conteo: c });
+    ev.sort((a, b) => a.t < b.t ? -1 : a.t > b.t ? 1 : a.k - b.k || (a.fecha < b.fecha ? -1 : a.fecha > b.fecha ? 1 : (b.entra ? 1 : 0) - (a.entra ? 1 : 0)));
+    const fuentes = [], de = {}; let lugares = null, deudas = [], n = 0;
+    for (const e of ev) {
+      if (e.conteo) {
+        lugares = { yape: cent(e.conteo.yape), banco: cent(e.conteo.banco) }; deudas = [];
+        const hay = cent(lugares.yape + lugares.banco), dif = cent(hay - fuentes.reduce((t, f) => t + f.queda, 0));
+        if (dif < 0) sacaDe(fuentes, -dif); // Se fue sin anotarse: sale de lo más antiguo
+        else if (dif > 0) { let a = fuentes.find(f => f.id === 'antes'); if (!a) fuentes.push(a = { id: 'antes', nombre: 'Lo que ya tenías', tipo: 'antes', fecha: e.conteo.dia, lugar: 'yape', monto: 0, queda: 0, n: n++ }); a.queda = cent(a.queda + dif); a.monto = Math.max(a.monto, a.queda); }
+      } else if (e.entra) {
+        const f = { id: e.id, nombre: e.nombre, tipo: e.tipo, fecha: e.fecha, lugar: e.lugar, monto: e.v, queda: e.v, n: n++ }; fuentes.push(f); if (lugares) lugares[e.lugar] = cent(lugares[e.lugar] + e.v);
+        // Lo que se gastó sin respaldo se cubre con lo primero que entra
+        while (deudas.length && f.queda > .004) { const d = deudas[0], q = Math.min(f.queda, d.falta); f.queda = cent(f.queda - q); d.falta = cent(d.falta - q); d.partes.push({ id: f.id, nombre: f.nombre, tipo: f.tipo, monto: q, queda: f.queda, despues: true }); if (d.falta < .005) deudas.shift(); }
+      } else { const r = de[e.id] = sacaDe(fuentes, e.v); r.lugar = e.lugar; if (r.falta > .004) deudas.push(r); if (lugares) { lugares[e.lugar] = cent(lugares[e.lugar] - e.v); r.enLugar = lugares[e.lugar]; } }
+    }
+    const vivas = fuentes.filter(f => f.queda > .004).sort((a, b) => (a.id === 'antes') - (b.id === 'antes') || (a.fecha < b.fecha ? -1 : a.fecha > b.fecha ? 1 : a.n - b.n));
+    return { fuentes, vivas, de, lugares, total: cent(vivas.reduce((t, f) => t + f.queda, 0)), sinRespaldo: cent(deudas.reduce((t, d) => t + d.falta, 0)) };
   }
 
   function calcular(cfg, movs, invs, hoy, progs = []) {
@@ -154,11 +188,9 @@ const Logica = (() => {
     const ganadas = completa ? 8 : montos.slice(0, 7).filter(m => fuerza > 0 && fuerza >= m - 1e-6).length;
     const desde = ganadas ? montos[ganadas - 1] : 0, tramo = ganadas < 8 ? Math.max(0, Math.min(1, ((ganadas === 7 ? guardado : fuerza) - desde) / Math.max(.01, montos[ganadas] - desde))) : 1, crece = Math.min(100, (Math.min(ganadas, 7) + tramo) / 8 * 100);
 
-    const pr = programar(progs, movs, hoy), reserva = pr.reserva.personal, apartado = pr.lista.reduce((t, m) => t + Math.min(m.apartado, m.monto), 0), caja = cajaDe(cfg, movs, invs, apartado);
     // Daño: cada 10 % de exceso sobre tu límite personal suelta una mejora; el resto la deja averiada.
-    // Una caja en rojo duele igual, y se cura sola cuando entra dinero.
-    const herida = Math.max(dano, caja?.rojo || 0), base = Math.max(1, num(planDe(cfg, mes).personal) * .1 || herida);
-    const nivel = herida > .005 ? herida / base : 0, sueltas = Math.min(ganadas, Math.floor(nivel + 1e-9));
+    const base = Math.max(1, num(planDe(cfg, mes).personal) * .1 || dano);
+    const nivel = dano > .005 ? dano / base : 0, sueltas = Math.min(ganadas, Math.floor(nivel + 1e-9));
     const averiada = ganadas > sueltas && nivel - Math.floor(nivel) > 1e-6 && nivel > sueltas - 1e-9;
     const piezas = PIEZAS.map((p, i) => ({ ...p, monto: montos[i], estado: i >= ganadas ? 'falta' : i >= ganadas - sueltas ? 'suelta' : (averiada && i === ganadas - sueltas - 1) ? 'averiada' : 'lista' }));
 
@@ -197,6 +229,7 @@ const Logica = (() => {
     let racha = 0, f = porDia[hoy] ? hoy : sumar(hoy, -1); while (porDia[f]) { racha++; f = sumar(f, -1); }
 
     // Cuánto puedes gastar hoy: primero se separa lo que se llevan los gastos programados del mes
+    const pr = programar(progs, movs, hoy), reserva = pr.reserva.personal;
     const L = limite(cfg, mes, 'personal'), X = M(mes);
     const hoyGasto = (porDia[hoy] || []).filter(m => m.tipo === 'gasto' && m.cuenta === 'personal' && !m.prog).reduce((s, m) => s + num(m.monto), 0);
     const restan = diasMes(mes) - Number(hoy.slice(8)) + 1, usado = X.personal.desde || 0;
@@ -204,20 +237,17 @@ const Logica = (() => {
     const activos = diasMes(mes) - (ini.slice(0, 7) === mes ? Number(ini.slice(8)) - 1 : 0);
     const diario = Math.min(Math.max(0, L - reserva - fijoMes) / activos * 1.5, Math.max(0, (L - reserva - (usado - hoyGasto)) / restan));
 
-    // Tu límite puede permitirlo, pero no se gasta lo que no hay libre en la caja.
-    const porLimite = diario - hoyGasto, topeCaja = !!caja && porLimite > Math.max(0, caja.libre) + .005, libreHoy = topeCaja ? Math.max(0, caja.libre) : porLimite;
-
     const activas = invs.map(i => ({ ...i, v: valorInversion(i, hoy) }));
     const ahorroMes = num(planDe(cfg, mes).ahorro), falta = Math.max(0, num(meta.precio) - guardado);
     return {
-      hoy, mes, meta, guardado, falta, pct: Math.min(100, pct), crece, tramo, ganadas, piezas, dano, herida, caja, topeCaja, sueltas, averiada, xp, nivel: nivelP, xpVa: resto, xpPide: pide,
-      rango: [...RANGOS].reverse().find(r => nivelP >= r[0])[1], racha, anotoHoy: !!porDia[hoy], hoyGasto, diario, libreHoy, restan,
+      hoy, mes, meta, guardado, falta, pct: Math.min(100, pct), crece, tramo, ganadas, piezas, dano, sueltas, averiada, xp, nivel: nivelP, xpVa: resto, xpPide: pide,
+      rango: [...RANGOS].reverse().find(r => nivelP >= r[0])[1], racha, anotoHoy: !!porDia[hoy], hoyGasto, diario, libreHoy: diario - hoyGasto, restan,
       limite: L, usado, limiteEmpresa: limite(cfg, mes, 'empresa'), meses, mesActual: X, enemigo: enemigoDe(mes), vencidos, sanos, misiones: semana(lunes(hoy)), hechas,
       ventas, fuerza, paraCrecer: ganadas >= 8 ? 0 : ganadas === 7 ? falta : montos[ganadas] - fuerza,
       metas: Object.entries(cfg.metas || {}).filter(([id, m]) => id === cfg.metaId || (m.lado && !m.fin && !m.borrada)).map(([id, m]) => { const g = num(m.previo) + (juntado[id] || 0), p = Math.max(1, num(m.precio)); return { ...m, id, principal: id === cfg.metaId, nivel: id === cfg.metaId ? 'grande' : m.nivel, guardado: g, falta: Math.max(0, p - g), pct: Math.max(0, Math.min(100, g / p * 100)) }; }).sort((a, b) => ['chica', 'mediana', 'grande'].indexOf(a.nivel) - ['chica', 'mediana', 'grande'].indexOf(b.nivel)),
       metasCumplidas: Object.values(cfg.metas || {}).filter(m => m.fin && !m.borrada),
-      monstruos: pr.lista, reserva, cazados, apartado,
-      inversiones: activas, finAprox: falta > 0 && ahorroMes > 0 ? mesMas(mes, Math.ceil(falta / ahorroMes)) : null, corto: fraccion(cfg, mes) < 1,
+      monstruos: pr.lista, reserva, cazados, apartado: pr.lista.reduce((t, m) => t + Math.min(m.apartado, m.monto), 0),
+      origen: origenes(cfg, movs, invs), inversiones: activas, finAprox: falta > 0 && ahorroMes > 0 ? mesMas(mes, Math.ceil(falta / ahorroMes)) : null, corto: fraccion(cfg, mes) < 1,
     };
   }
 
@@ -225,11 +255,10 @@ const Logica = (() => {
   function consejos(e, S) {
     const r = [], p = e.mesActual.personal, em = e.mesActual.empresa, top = o => Object.entries(o).sort((a, b) => b[1] - a[1])[0];
     if (e.dano > .005) r.push(`Te pasaste de tu límite. Guarda ${S(e.dano)} y ${e.meta.robot || 'tu robot'} queda como nuevo.`);
-    const ca = e.caja; if (ca?.rojo > .005) r.push(`Tu caja está en rojo: faltan ${S(ca.rojo)}. Se recupera cuando anotes lo que entra.`);
+    const og = e.origen; if (og?.lugares && og.sinRespaldo > .005) r.push(`Hay ${S(og.sinRespaldo)} gastados sin una venta que los cubra. Se cubren con lo próximo que entre.`);
     const cuando = n => n === 0 ? 'hoy' : n === 1 ? 'mañana' : `en ${n} días`, ms = e.monstruos || [];
     for (const m of ms.filter(m => m.estado === 'furioso').slice(0, 2)) r.push(`${m.nombre} venció hace ${-m.faltan} ${m.faltan === -1 ? 'día' : 'días'}. Si ya lo pagaste, dale el golpe final.`);
     for (const m of ms.filter(m => m.estado === 'cerca').slice(0, 2)) r.push(`${m.nombre} vence ${cuando(m.faltan)} y te falta apartar ${S(m.queda)}.`);
-    if (ca && ca.total >= 0) { const pronto = ms.filter(m => m.faltan <= 7), t = pronto.reduce((s, m) => s + m.queda, 0); if (t > Math.max(0, ca.libre) + .005) r.push(`En los próximos 7 días te falta cubrir ${S(t)} de pagos y en tu caja hay ${S(Math.max(0, ca.libre))} libres.`); }
     if (e.reserva > 0 && e.limite > 0 && e.reserva > e.limite - e.usado + .005) r.push(`Tus gastos programados de este mes suman ${S(e.reserva)} y de tu límite solo quedan ${S(Math.max(0, e.limite - e.usado))}. Sube el límite en Ajustes o recorta uno.`);
     if (e.limite > 0 && e.usado <= e.limite) {
       const dia = Number(e.hoy.slice(8)), tot = dia + e.restan - 1;
@@ -257,6 +286,6 @@ const Logica = (() => {
     const n = i >= 0 && dec.length >= 1 && dec.length <= 2 ? Number(t.slice(0, i).replace(/[.,]/g, '') + '.' + dec) : Number(t.replace(/[.,]/g, ''));
     return Math.round(n * 100) / 100;
   }
-  return { TROFEOS, COPAS, trofeoDe, metasVenta, PIEZAS, ATAQUES, MONSTRUOS, bichoDe, programar, pesoCaja, cuentaEnCaja, INTERNO, ENEMIGOS, RANGOS, calcular, consejos, leerMonto, planDe, limite, valorInversion, aFecha, deFecha, sumar, dias, mesMas, lunes, diasMes };
+  return { TROFEOS, COPAS, trofeoDe, metasVenta, PIEZAS, ATAQUES, MONSTRUOS, bichoDe, programar, INTERNO, LUGARES, deDonde, origenes, ENEMIGOS, RANGOS, calcular, consejos, leerMonto, planDe, limite, valorInversion, aFecha, deFecha, sumar, dias, mesMas, lunes, diasMes };
 })();
 if (typeof module !== 'undefined') module.exports = Logica;
