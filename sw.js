@@ -1,5 +1,5 @@
 // Guarda el juego completo en el celular para abrirlo sin internet. preparar-app.mjs llena VERSION y ARCHIVOS.
-const VERSION = '1a6730d1', ARCHIVOS = ["./","estilo.css","app.js","logica.js","modelos.js","robot.js","poderes.js","escena.js","juego.js","app.webmanifest","iconos/icono-180.png","iconos/icono-192.png","iconos/icono-512.png"];
+const VERSION = '6b1162ee', ARCHIVOS = ["./","estilo.css","app.js","logica.js","modelos.js","robot.js","poderes.js","escena.js","juego.js","app.webmanifest","iconos/icono-180.png","iconos/icono-192.png","iconos/icono-512.png"];
 const MIA = 'hangar-' + VERSION, FIJA = 'hangar-fijo-1';
 const TRES = 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js';
 const LETRAS = 'https://fonts.googleapis.com/css2?family=Saira:wght@400..700&family=Saira+Condensed:wght@600;700;800&display=swap';
