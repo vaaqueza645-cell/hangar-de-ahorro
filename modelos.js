@@ -5,6 +5,51 @@ const Modelos = (() => {
   const filo = { value: 1 };
   function conFilo(m) { m.onBeforeCompile = s => { s.uniforms.filo = filo; s.fragmentShader = 'uniform float filo;\n' + s.fragmentShader.replace('#include <opaque_fragment>', 'float bF = pow(1. - saturate(dot(normalize(vViewPosition), normal)), 3.2); outgoingLight += bF * filo * mix(vec3(.62, .86, .92), diffuseColor.rgb, .45) * (.35 + .65 * saturate(normal.y * .7 + .5)) * .5;\n#include <opaque_fragment>'); }; m.customProgramCacheKey = () => 'filo'; return m; }
   const mat = (c, o = {}) => mats[c + JSON.stringify(o)] ||= conFilo(new T.MeshStandardMaterial({ color: c, roughness: .42, metalness: .08, ...o }));
+  /* ---------- Dibujo anime: sombra por tonos, brillo de filo cortado y contorno de tinta ---------- */
+  // tipo: 0 pintura, 1 metal, 2 oro, 3 tela. El atributo "tono" aclara biseles y oscurece lo de abajo (sin atributo vale 0).
+  const RAMPA = `vec3 getGradientIrradiance(vec3 n, vec3 l){float d=dot(n,l),w=fwidth(d)*.7+.012;return vec3(.5*smoothstep(-.06-w,-.06+w,d)+.5*smoothstep(.36-w,.36+w,d));}`;
+  const toon = (c, tipo = 0) => mats['T' + tipo + c] ||= (() => {
+    const m = new T.MeshToonMaterial({ color: c }); m.userData.toon = true; m.customProgramCacheKey = () => 'toon' + tipo;
+    m.onBeforeCompile = s => { s.uniforms.filo = filo;
+      s.vertexShader = 'attribute float tono;varying float vTono;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvTono=tono;');
+      s.fragmentShader = 'uniform float filo;varying float vTono;\n' + s.fragmentShader.replace('#include <gradientmap_pars_fragment>', RAMPA).replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb*=1.+vTono;').replace('#include <opaque_fragment>', `
+        vec3 vv=normalize(vViewPosition);float fr=1.-saturate(dot(normal,vv));vec3 L0=vec3(0.,1.,0.);
+        #if NUM_DIR_LIGHTS > 0
+          L0=directionalLights[0].direction;
+        #endif
+        outgoingLight=min(outgoingLight,diffuseColor.rgb*.9);float nh=saturate(dot(normal,normalize(L0+vv)));vec3 rr=reflect(-vv,normal);
+        ${tipo === 0 ? 'outgoingLight+=smoothstep(.972,.98,nh)*(diffuseColor.rgb*.35+.1)*filo;' : ''}
+        ${tipo === 1 ? 'float b=rr.y+rr.x*.35;outgoingLight*=mix(.5,1.15,smoothstep(-.12,.02,b));outgoingLight+=(smoothstep(.3,.34,b)-smoothstep(.52,.56,b))*vec3(.34,.38,.46)*filo;' : ''}
+        ${tipo === 2 ? 'float b=rr.y+rr.x*.35;outgoingLight=mix(outgoingLight*vec3(.82,.56,.4),outgoingLight*1.12,smoothstep(-.18,-.06,b));outgoingLight+=(smoothstep(.22,.26,b)-smoothstep(.5,.54,b))*vec3(.6,.5,.22)*filo;' : ''}
+        outgoingLight+=smoothstep(.66,.74,fr)*filo*mix(vec3(.45,.8,1.),diffuseColor.rgb,.25)*(.25+.75*saturate(normal.y*.6+.55))*${tipo === 3 ? '.16' : '.42'};
+        #include <opaque_fragment>`); }; return m; })();
+  const tinta = () => mats.tinta ||= (() => { const m = new T.MeshBasicMaterial({ color: '#0a1024', side: T.BackSide, toneMapped: false }); m.userData.borde = true; m.customProgramCacheKey = () => 'tinta';
+    m.onBeforeCompile = s => { s.uniforms.grueso = grueso; s.vertexShader = 'attribute vec3 liso;uniform float grueso;\n' + s.vertexShader.replace('#include <project_vertex>', 'vec4 mvPosition=modelViewMatrix*vec4(transformed,1.);mvPosition.xyz+=normalize(normalMatrix*liso)*grueso*clamp(-mvPosition.z,3.,22.);gl_Position=projectionMatrix*mvPosition;'); }; return m; })();
+  const grueso = { value: .0017 };
+  // Bloque de armadura: caja que se afina arriba o abajo, con todas las aristas biseladas.
+  function bloque(w, h, d, c, x = 0, y = 0, z = 0, o = {}) {
+    const [tx = 1, tz = 1, ox = 0, oz = 0] = o.t || [], [bx = 1, bz = 1, ax = 0, az = 0] = o.b || [], P = [], tri = [], k = Math.min(o.k ?? .028, w * .24, h * .24, d * .24), v = (a, b, q) => new T.Vector3(a, b, q);
+    const C = (i, j, l) => j ? v(i * w / 2 * tx + ox, h / 2, l * d / 2 * tz + oz) : v(i * w / 2 * bx + ax, -h / 2, l * d / 2 * bz + az), at = {};
+    for (const i of [-1, 1]) for (const j of [0, 1]) for (const l of [-1, 1]) { const p = C(i, j, l), ex = C(-i, j, l).sub(p).normalize().multiplyScalar(k), ey = C(i, 1 - j, l).sub(p).normalize().multiplyScalar(k), ez = C(i, j, -l).sub(p).normalize().multiplyScalar(k); at[[i, j, l]] = [p.clone().add(ey).add(ez), p.clone().add(ex).add(ez), p.clone().add(ex).add(ey)]; if (o.z) at[[i, j, l]].forEach(q => q.set(q.x, -q.z, q.y)); }
+    const cara = (l, bisel) => { const ce = l.reduce((s, q) => s.add(q), v(0, 0, 0)).multiplyScalar(1 / l.length), n = l[1].clone().sub(l[0]).cross(l[2].clone().sub(l[0])); if (n.dot(ce) < 0) l = [...l].reverse(); for (let i = 1; i < l.length - 1; i++) tri.push([l[0], l[i], l[i + 1], bisel]); };
+    const S = [-1, 1], J = [0, 1];
+    for (const i of S) cara([at[[i, 0, -1]][0], at[[i, 1, -1]][0], at[[i, 1, 1]][0], at[[i, 0, 1]][0]]); for (const j of J) cara([at[[-1, j, -1]][1], at[[1, j, -1]][1], at[[1, j, 1]][1], at[[-1, j, 1]][1]]); for (const l of S) cara([at[[-1, 0, l]][2], at[[1, 0, l]][2], at[[1, 1, l]][2], at[[-1, 1, l]][2]]);
+    for (const j of J) for (const l of S) cara([at[[-1, j, l]][1], at[[1, j, l]][1], at[[1, j, l]][2], at[[-1, j, l]][2]], 1); for (const i of S) for (const l of S) cara([at[[i, 0, l]][0], at[[i, 1, l]][0], at[[i, 1, l]][2], at[[i, 0, l]][2]], 1); for (const i of S) for (const j of J) cara([at[[i, j, -1]][0], at[[i, j, 1]][0], at[[i, j, 1]][1], at[[i, j, -1]][1]], 1);
+    for (const i of S) for (const j of J) for (const l of S) cara(at[[i, j, l]], 1);
+    const pos = [], nor = [], ton = []; for (const [a, b, q, bi] of tri) { const n = b.clone().sub(a).cross(q.clone().sub(a)).normalize(); for (const e of [a, b, q]) { pos.push(e.x, e.y, e.z); nor.push(n.x, n.y, n.z); ton.push(bi ? (n.y > -.2 ? .2 : .02) : n.y < -.7 ? -.2 : n.y > .7 ? .05 : -.05 + .1 * (e.y / (o.z ? d : h))); } }
+    const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(nor, 3)); g.setAttribute('tono', new T.Float32BufferAttribute(ton, 1));
+    const m = malla(g, typeof c === 'string' ? toon(c) : c, x, y, z, false); if (o.r) m.rotation.set(...o.r); return m;
+  }
+  // Placa recortada con cualquier silueta, con el canto biselado y aclarado
+  function placa(pts, prof, c, x = 0, y = 0, z = 0, o = {}) {
+    const b = Math.min(o.k ?? .025, prof * .4), g = new T.ExtrudeGeometry(new T.Shape(pts.map(p => new T.Vector2(p[0], p[1]))), { depth: Math.max(.004, prof - b * 2), bevelEnabled: true, bevelSize: b, bevelThickness: b, bevelOffset: -b, bevelSegments: 1, curveSegments: 8 }); g.translate(0, 0, -(prof - b * 2) / 2);
+    const n = g.attributes.normal, t = new Float32Array(n.count); for (let i = 0; i < n.count; i++) { const q = Math.abs(n.getZ(i)); t[i] = q > .1 && q < .97 ? .2 : 0; } g.setAttribute('tono', new T.BufferAttribute(t, 1)); const m = malla(g, typeof c === 'string' ? toon(c) : c, x, y, z, false); if (o.r) m.rotation.set(...o.r); return m;
+  }
+  // Contorno: la misma forma un poco más grande, vista por dentro, en tinta azul noche
+  function contorno(l) {
+    const pos = [], lis = []; for (const q of l) { const p = q.attributes.position, n = q.attributes.normal, H = new Map(), K = []; for (let i = 0; i < p.count; i++) { const k = Math.round(p.getX(i) * 800) + '_' + Math.round(p.getY(i) * 800) + '_' + Math.round(p.getZ(i) * 800); K.push(k); const e = H.get(k) || H.set(k, { v: new Set(), n: [0, 0, 0] }).get(k), f = [n.getX(i), n.getY(i), n.getZ(i)], fk = f.map(a => a.toFixed(1)).join(); if (!e.v.has(fk)) { e.v.add(fk); e.n = e.n.map((a, j) => a + f[j]); } } for (let i = 0; i < p.count; i++) { const e = H.get(K[i]).n, s = Math.hypot(...e) || 1; pos.push(p.getX(i), p.getY(i), p.getZ(i)); lis.push(e[0] / s, e[1] / s, e[2] / s); } }
+    const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('liso', new T.Float32BufferAttribute(lis, 3)); const m = new T.Mesh(g, tinta()); m.name = 'borde'; m.castShadow = m.receiveShadow = false; m.raycast = () => {}; return m;
+  }
   const metal = c => mat(c, { metalness: .72, roughness: .34 });
   const oro = () => mat('#ffc531', { metalness: .45, roughness: .3, emissive: '#b06a00', emissiveIntensity: .5 });
   const luz = c => mats['L' + c] ||= new T.MeshBasicMaterial({ color: c, toneMapped: false });
@@ -34,42 +79,20 @@ const Modelos = (() => {
   function fusionar(g) {
     const grupos = new Map(), quitar = [], M = new T.Matrix4();
     const ve = (o, m) => { for (const h of o.children) { if (h.userData.vivo) { h.updateMatrix(); fusionar(h); continue; } h.updateMatrix(); const mm = new T.Matrix4().multiplyMatrices(m, h.matrix); if (h.geometry) { const k = (h.isLineSegments ? 'l' : 'm') + h.material.uuid + h.castShadow; if (!grupos.has(k)) grupos.set(k, { o: h, l: [] }); const q = h.geometry.index ? h.geometry.toNonIndexed() : h.geometry.clone(); q.applyMatrix4(mm); grupos.get(k).l.push(q); } ve(h, mm); if (o === g) quitar.push(h); } };
-    ve(g, M); quitar.forEach(h => { const vivos = []; h.traverse(x => x.userData.vivo && vivos.push(x)); h.removeFromParent(); });
+    const bordes = []; ve(g, M); quitar.forEach(h => { const vivos = []; h.traverse(x => x.userData.vivo && vivos.push(x)); h.removeFromParent(); });
     for (const { o, l } of grupos.values()) {
-      const n = l.reduce((s, q) => s + q.attributes.position.count, 0), geo = new T.BufferGeometry(), at = o.isLineSegments ? ['position'] : ['position', 'normal'];
-      for (const a of at) { const arr = new Float32Array(n * 3); let i = 0; for (const q of l) { arr.set(q.attributes[a].array, i); i += q.attributes[a].array.length; } geo.setAttribute(a, new T.BufferAttribute(arr, 3)); } l.forEach(q => q.dispose());
+      const n = l.reduce((s, q) => s + q.attributes.position.count, 0), geo = new T.BufferGeometry(), at = o.isLineSegments ? ['position'] : ['position', 'normal'], tn = o.material.userData.toon; if (tn) { at.push('tono'); bordes.push(...l); }
+      for (const a of at) { const it = a === 'tono' ? 1 : 3, arr = new Float32Array(n * it); let i = 0; for (const q of l) { const e = q.attributes[a]; if (e) arr.set(e.array, i); i += q.attributes.position.count * it; } geo.setAttribute(a, new T.BufferAttribute(arr, it)); } if (!tn) l.forEach(q => q.dispose());
       const r = o.isLineSegments ? new T.LineSegments(geo, o.material) : new T.Mesh(geo, o.material); r.castShadow = !o.isLineSegments && o.castShadow; r.receiveShadow = !o.isLineSegments && o.receiveShadow; if (o.isLineSegments) r.raycast = () => {}; g.add(r);
     }
+    if (bordes.length) { g.add(contorno(bordes)); bordes.forEach(q => q.dispose()); }
     return g;
   }
   const guardada = (k, f) => { const p = cache[k] ||= (() => { const g = fusionar(f()); g.traverse(o => { if (o.geometry) o.geometry.userData.fija = true; }); return g; })(); return p.clone(true); };
 
-  function quemada(g) { g.traverse(o => { if (o.isMesh && o.material.isMeshStandardMaterial) o.material = mat('#' + o.material.color.clone().multiplyScalar(.4).getHexString(), { roughness: .95 }); }); return g; }
+  function quemada(g) { g.traverse(o => { if (o.isMesh && o.material.userData.toon) o.material = toon('#' + o.material.color.clone().multiplyScalar(.36).getHexString()); else if (o.isMesh && o.material.isMeshStandardMaterial) o.material = mat('#' + o.material.color.clone().multiplyScalar(.4).getHexString(), { roughness: .95 }); }); return g; }
 
   const OJO = '#ffe14d';
-  function enemigo(id) {
-    const m = '#6d3460', o = '#4a2145', cl = '#d9a7c9', g = G(), ojo = (x, y, z, r = .16) => { const e = new T.Mesh(new T.SphereGeometry(r, 12, 10), luz(OJO)); e.position.set(x, y, z); g.add(e); const p = new T.Mesh(new T.SphereGeometry(r * .45, 8, 8), luz('#22101f')); p.position.set(x, y, z + r * .75); g.add(p); };
-    if (id === 'hormigol') {
-      g.add(bola(.95, m, 0, 1.5, -1.3), bola(.5, o, 0, 1.35, -.2), bola(.62, m, 0, 1.75, .7));
-      for (const s of [1, -1]) { ojo(.32 * s, 1.95, 1.16); g.add(rot(malla(new T.ConeGeometry(.13, .7, 5), cl, .26 * s, 1.32, 1.3), 2, 0, .5 * s), rot(tubo(.03, .04, .9, o, .32 * s, 2.6, .8, 6), .3, 0, -.4 * s), bola(.1, cl, .5 * s, 3.02, .94, 0));
-        for (let i = 0; i < 3; i++) g.add(rot(tubo(.06, .07, 1.2, o, .85 * s, 1.35, -.5 + i * .45, 6), 0, 0, 1.1 * s), rot(tubo(.05, .03, 1.5, m, 1.42 * s, .72, -.5 + i * .45, 6), 0, 0, .12 * s)); }
-      for (let i = 0; i < 3; i++) g.add(rot(tubo(.24, .24, .07, OJO, -.3 + i * .3, 2.42 - Math.abs(i - 1) * .1, -1.3 + i * .1), 1.3, 0, i));
-    } else if (id === 'gotera') {
-      g.add(tubo(.85, 1, 1.9, m, 0, 1.45, 0, 10), tubo(.92, .92, .2, cl, 0, 2.3, 0, 10), tubo(1.04, 1.04, .2, cl, 0, .62, 0, 10), tubo(.22, .22, .5, o, 0, 2.7, 0), rot(caja(1.2, .16, .22, cl, 0, 3, 0)), rot(caja(.22, .16, 1.2, cl, 0, 3, 0)));
-      g.add(rot(tubo(.24, .24, .8, o, 0, 1.4, 1.2), Math.PI / 2), tubo(.24, .32, .4, cl, 0, 1.2, 1.55)); const gota = malla(new T.SphereGeometry(.17, 12, 10), '#63d3e8', 0, .7, 1.55, false); gota.userData.vivo = true; gota.name = 'gota'; g.add(gota);
-      for (const s of [1, -1]) { ojo(.36 * s, 1.95, .84, .2); g.add(rot(tubo(.12, .12, 1.1, o, 1.25 * s, 1.5, .1, 8), 0, 0, .9 * s), bola(.26, cl, 1.7 * s, 1.15, .1), caja(.4, .5, .6, o, .45 * s, .25, .1)); }
-    } else if (id === 'antojo') {
-      const boca = malla(new T.SphereGeometry(.8, 24, 16), '#22101f', 0, 1.45, .82, false); boca.scale.set(1.05, .82, .8); g.add(bola(1.35, m, 0, 1.75, 0, 2), boca, bola(.34, '#e2566f', 0, 1.12, 1.32));
-      for (let i = 0; i < 6; i++) { const u = (i - 2.5) * .23, c = Math.abs(i - 2.5); g.add(rot(malla(new T.ConeGeometry(.12, .34, 4), '#fff8ec', u, 1.92 - c * .07, 1.42 - c * .08), Math.PI - .2), rot(malla(new T.ConeGeometry(.1, .26, 4), '#fff8ec', u, .98 + c * .07, 1.38 - c * .08), .2)); }
-      for (const s of [1, -1]) { ojo(.46 * s, 2.6, .98, .24); g.add(rot(malla(new T.ConeGeometry(.2, .8, 6), cl, .8 * s, 3, 0), 0, 0, -.5 * s), rot(tubo(.1, .13, 1, o, 1.55 * s, 1.5, .3, 7), .4, 0, .8 * s), bola(.27, cl, 1.95 * s, 1.15, .5), caja(.5, .5, .8, o, .55 * s, .25, .2)); }
-    } else {
-      g.add(caja(2.1, 1.2, 1.5, m, 0, 1.5, 0, .1), caja(2.2, .22, 1.6, cl, 0, 1.5, 0), prisma([[-1.05, 0], [1.05, 0], [.7, .5], [-.7, .5]], 1.3, o, 0, 2.12, 0));
-      g.add(tubo(.34, .34, .1, OJO, 0, 1.5, .84).rotateX(Math.PI / 2));
-      for (const s of [1, -1]) { g.add(tubo(.05, .05, .6, o, .4 * s, 2.8, .3, 6)); ojo(.4 * s, 3.15, .32, .2); g.add(rot(tubo(.12, .15, 1, o, 1.45 * s, 1.7, .5, 7), .9, 0, .7 * s), rot(prisma([[-.2, -.2], [.2, -.2], [.5, .5], [.12, .16], [-.12, .16], [-.5, .5]], .4, cl, 1.75 * s, 1.95, 1.05), .5));
-        for (let i = 0; i < 3; i++) g.add(rot(tubo(.08, .04, 1.2, o, 1.2 * s, .62, -.5 + i * .4, 6), 0, 0, .5 * s)); }
-    }
-    return g;
-  }
 
 
   // Monstruos de los gastos programados: cada uno sale de lo que se paga
@@ -168,5 +191,5 @@ const Modelos = (() => {
     const cg = G(objeto({ mercaderia: 'lote', deposito: 'fuerte', fondo: 'maceta' }[tipo] || 'lote')); cg.children[0].scale.setScalar(.42); cg.children[0].position.y = -.4; g.add(vivo(cg, 'carga', 0, -.2, 0)); return fusionar(g);
   }
 
-  return { TROFEOS: ['estrella', 'medalla', 'corona', 'robot'], OBJ, filo, usar(t) { T = t; }, mat, metal, oro, luz, lin, malla, prisma, caja, tubo, cono, bola, esfera, rot, G, vivo, chakana: ordenar, fusionar, quemada, trofeo: id => guardada('T' + id, () => trofeo(id)), enemigo: id => guardada('E' + id, () => ['hormigol', 'gotera', 'antojo', 'cuoton'].includes(id) ? enemigo(id) : monstruo(id)), objeto: k => guardada('O' + k, () => objeto(k)), dron: t => guardada('D' + t, () => dron(t)) };
+  return { TROFEOS: ['estrella', 'medalla', 'corona', 'robot'], OBJ, filo, usar(t) { T = t; }, toon, bloque, placa, contorno, mat, metal, oro, luz, lin, malla, prisma, caja, tubo, cono, bola, esfera, rot, G, vivo, chakana: ordenar, fusionar, quemada, trofeo: id => guardada('T' + id, () => trofeo(id)), enemigo: id => guardada('E' + id, () => ['hormigol', 'gotera', 'antojo', 'cuoton'].includes(id) ? enemigo(id) : monstruo(id)), objeto: k => guardada('O' + k, () => objeto(k)), dron: t => guardada('D' + t, () => dron(t)) };
 })();

@@ -105,8 +105,8 @@
   async function telon(f) { const c = $('#telon'); if (quieto) return f(); c.hidden = false; await c.animate([{ transform: 'translateY(-102%)' }, { transform: 'none' }], { duration: 260, easing: 'cubic-bezier(.77,0,.175,1)', fill: 'forwards' }).finished; son.toque(); f(); await new Promise(r => setTimeout(r, 90)); await c.animate([{ transform: 'none' }, { transform: 'translateY(-102%)' }], { duration: 340, easing: 'cubic-bezier(.23,1,.32,1)', fill: 'forwards' }).finished; c.hidden = true; }
   // Iconos 3D de cada categoría, dibujados con los mismos objetos de las escenas
   const OBJ = { Ventas: 'figura', Ahorro: 'fuerte', 'Retiro de ahorro': 'fuerte', 'Otros ingresos': 'fuerte', Sueldo: 'fuerte' }, deCat = c => 'o:' + (Modelos.OBJ[c] || OBJ[c] || 'bolsa');
-  const ico = id => { const f = Escena.foto(id, '#c9d6cd'); return f ? `<span class="ico"><img src="${f}" alt=""></span>` : ''; };
-  function calentar() { const l = [...new Set([...CAT.personal.gasto, ...CAT.empresa.gasto, ...CAT.personal.ingreso, ...CAT.empresa.ingreso].map(deCat))], q = () => { if (!l.length) return; if (!peleando) Escena.foto(l.shift(), '#c9d6cd'); setTimeout(q, 70); }; setTimeout(q, 2600); }
+  const ico = id => { const f = Escena.foto(id, '#c7d1f5'); return f ? `<span class="ico"><img src="${f}" alt=""></span>` : ''; };
+  function calentar() { const l = [...new Set([...CAT.personal.gasto, ...CAT.empresa.gasto, ...CAT.personal.ingreso, ...CAT.empresa.ingreso].map(deCat))], q = () => { if (!l.length) return; if (!peleando) Escena.foto(l.shift(), '#c7d1f5'); setTimeout(q, 70); }; setTimeout(q, 2600); }
   const medidor = (v, de, mal) => `<div class="medidor ${mal ? 'mal' : ''}"><i style="width:${Math.max(0, Math.min(100, v / Math.max(.01, de) * 100)).toFixed(1)}%"></i></div>`;
   function pintar() {
     if (!cfg || ob) return; E = L.calcular(cfg, movs, invs, hoy(), progs); if (congela) return;
@@ -190,7 +190,7 @@
       ${u.length ? `<ul class="ultimas">${u.map(x => `<li><span>${esc(x.detalle || 'Venta')}</span><b class="num">+${S(x.monto)}</b></li>`).join('')}</ul>` : ''}
       <div class="fila"><button class="btn maiz" type="button" data-ac="vendi">Anotar venta</button>${E.ventas.lista.length ? '<button class="btn claro" type="button" data-ac="sala">Mis trofeos</button>' : ''}</div><button class="liga" type="button" data-ac="metasVenta">${v.metas ? 'Cambiar metas de ventas' : 'Poner metas de ventas del mes'}</button></div>`;
   }
-  const VERDE = '#0a3b3d';
+  const VERDE = '#0c124a';
   // Lo que pasa después de anotar una venta: su trofeo y, si alcanzó, la copa del mes.
   function premiosDe(antes, mes, monto) {
     const a = antes.ventas.porMes[mes]?.nivel || 0, x = E.ventas.porMes[mes], t = L.trofeoDe(monto), extra = [];
@@ -271,7 +271,7 @@
         ${ms.length ? `<p class="suave">Aparta dinero para bajarles la vida y dales el golpe final cuando los pagues.${E.apartado > 0 ? ` Tienes ${S(E.apartado)} apartados.` : ''}</p><ul class="monstruos">${ms.map(tarjeta).join('')}</ul>`
           : `<div class="vacio">${`<div class="fila">${['casaurio', 'vampilux', 'cadenon'].map(x => retrato(x)).join('')}</div>`}<p>Tu alquiler, tus recibos y tus cuotas se vuelven monstruos. Te avisan cuándo vencen y los atacas apartando dinero.</p><button class="btn rojo" type="button" data-ac="programar">Programar un gasto</button></div>`}
         ${deMes.length ? `<h3>Vencidos este mes</h3><ul class="trofeos">${deMes.map(m => `<li>${esc(m.detalle || m.categoria)}, ${S(m.monto)}</li>`).join('')}</ul>` : ''}</div>
-      <div class="cartel"><p>Enemigo de ${nomMes(E.mes).split(' ')[0]}</p><h2>${n.nombre}</h2><p>${n.que}</p>${medidor(n.queda, n.vida)}<p>${n.vencido ? 'Vencido. El próximo llega el día 1.' : `Le quedan ${Math.ceil(n.queda)} de ${Math.ceil(n.vida)} puntos de vida. Cada sol que guardas es un punto de daño, y con buena puntería vale más.`}</p>${n.vencido ? '' : '<button class="btn rojo" type="button" data-ac="guardar">Atacar guardando dinero</button>'}</div>
+      <div class="cartel"><div class="rival"><div><p>Enemigo de ${nomMes(E.mes).split(' ')[0]}</p><h2>${n.nombre}</h2><p>${n.que}</p></div>${retrato(n.id, 'gran')}</div>${medidor(n.queda, n.vida)}<p>${n.vencido ? 'Vencido. El próximo llega el día 1.' : `Le quedan ${Math.ceil(n.queda)} de ${Math.ceil(n.vida)} puntos de vida. Cada sol que guardas es un punto de daño, y con buena puntería vale más.`}</p>${n.vencido ? '' : '<button class="btn rojo" type="button" data-ac="guardar">Atacar guardando dinero</button>'}</div>
       <div><h2>Hoy</h2><ul><li class="mision ${E.anotoHoy ? 'hecha' : ''}"><span class="sello">${E.anotoHoy ? check : '+10'}</span><h3>Anota tu día</h3>${E.anotoHoy ? '<p class="suave">Listo por hoy</p>' : '<div class="fila"><button class="liga" type="button" data-ac="anotar">Anotar algo</button><button class="liga" type="button" data-ac="sinGasto">Hoy no gasté</button></div>'}</li></ul></div>
       <div><h2>Esta semana</h2><ul>${E.misiones.map(fila).join('')}</ul></div>
       <div class="bloque"><h2>Este mes</h2><ul><li class="mision ${E.usado > E.limite ? 'falla' : ''}"><span class="sello">+150</span><h3>Cierra el mes dentro de tu límite</h3><p class="suave">${E.usado > E.limite ? 'Este mes ya te pasaste' : `Vas en ${S(E.usado)} de ${S(E.limite)}`}</p></li></ul></div>
@@ -283,7 +283,7 @@
   function pInversiones() {
     const a = E.inversiones.filter(i => i.v.activa), f = E.inversiones.filter(i => !i.v.activa), NOM = { mercaderia: 'Mercadería', deposito: 'Depósito a plazo', fondo: 'Fondo o cuenta' };
     const vivo = a.reduce((s, i) => s + i.v.puesto - (i.v.recuperado || 0), 0), gana = E.inversiones.reduce((s, i) => s + i.v.gana, 0);
-    const uno = i => { const v = i.v, n = esc(i.nombre); return `<li class="inv"><div class="fila sep">${ico('o:' + ({ mercaderia: 'lote', deposito: 'fuerte', fondo: 'maceta' }[i.tipo] || 'lote'))}<div class="crece"><h3>${n}</h3><p class="suave">${NOM[i.tipo]}</p></div><b class="num" style="color:${v.gana < 0 ? '#b3230f' : '#0d6f65'}">${v.gana < 0 ? '' : '+'}${S(v.gana)}</b></div>
+    const uno = i => { const v = i.v, n = esc(i.nombre); return `<li class="inv"><div class="fila sep">${ico('o:' + ({ mercaderia: 'lote', deposito: 'fuerte', fondo: 'maceta' }[i.tipo] || 'lote'))}<div class="crece"><h3>${n}</h3><p class="suave">${NOM[i.tipo]}</p></div><b class="num" style="color:${v.gana < 0 ? '#b3230f' : '#1f55e0'}">${v.gana < 0 ? '' : '+'}${S(v.gana)}</b></div>
       ${i.tipo === 'mercaderia' ? `${medidor(i.vendidas || 0, i.unidades)}<p class="suave">Vendiste ${i.vendidas || 0} de ${i.unidades}. Pusiste ${S(v.puesto)} y ya recuperaste ${S(v.recuperado)}${v.puesto - v.recuperado > 0 ? `; siguen en stock ${S(v.puesto - v.recuperado)}` : ''}.</p>` : i.tipo === 'deposito' ? `${i.plazo ? medidor(v.pct, 1) : ''}<p class="suave">${S(v.puesto)} al ${i.tasa} % anual${v.vence ? (v.faltan > 0 ? `. Vence en ${v.faltan} ${v.faltan === 1 ? 'día' : 'días'}` : '. Ya venció') : ''}. Interés calculado hasta hoy.</p>` : `<p class="suave">Pusiste ${S(v.puesto)}. Valor que anotaste: ${S(i.valor ?? i.monto)}.</p>`}
       <div class="fila">${v.activa && i.tipo === 'mercaderia' ? `<button class="btn claro" type="button" data-vender="${esc(i.id)}">Vendí una</button>` : ''}${v.activa && i.tipo === 'fondo' ? `<button class="btn claro" type="button" data-valor="${esc(i.id)}">Actualizar valor</button>` : ''}<button class="liga" type="button" data-inv="${esc(i.id)}">Editar</button></div></li>`; };
     $('#t-inversiones').innerHTML = `
@@ -550,7 +550,9 @@
     const e = Math.abs(x - .5), mult = quieto ? 1.2 : e <= .07 ? 1.5 : e <= .18 ? 1.2 : 1, pal = mult === 1.5 ? 'Golpe perfecto' : mult === 1.2 ? 'Buen golpe' : 'Golpe débil', dan = o.dano(mult), muere = o.muere(dan), cual = elegirAtaque(mult, muere, o.antes); $('#pegar').disabled = true; o.apunta?.(mult);
     const impacto = () => { vibra(mult > 1.2 ? [40, 30, 90] : 45); const s = document.createElement('span'); s.className = 'dano'; s.textContent = '−' + (o.soles ? S(dan) : Math.round(dan)); P.append(s); setTimeout(() => s.remove(), 1200); if (!o.fijo) $('#vida').style.width = Math.max(0, o.queda - dan) / o.vida * 100 + '%'; };
     if (!quieto) { const p = document.createElement('p'); p.className = 'poder'; p.textContent = nomAtaque(cual); P.append(p); setTimeout(() => p.remove(), 2600); }
-    await Escena.golpe(cual, muere, impacto, o.rinde && o.rinde(dan)); await espera(350); return { mult, dan, muere, pal, cual };
+    // Mientras pega, un toque en la pantalla apura la escena
+    const ap = quieto ? 0 : setTimeout(() => { P.classList.add('apura'); P.insertAdjacentHTML('beforeend', '<p class="toca">Toca para apurar</p>'); P.onclick = () => { Escena.saltarObra(); P.classList.remove('apura'); }; }, 700);
+    try { await Escena.golpe(cual, muere, impacto, o.rinde && o.rinde(dan)); } finally { clearTimeout(ap); P.onclick = null; P.classList.remove('apura'); P.querySelector('.toca')?.remove(); } await espera(350); return { mult, dan, muere, pal, cual };
   }
   // Atacar un gasto programado. Apartar baja su vida; pagarlo de verdad lo vence.
   async function cazar(m, v, pago, f = hoy(), lugar = 'yape') {
@@ -667,7 +669,7 @@
   let previo = null;
   async function arrancar(p) {
     previo = p && (p.tab || p.ob) ? p : null; window.claude?.hot?.snapshot?.(() => ({ tab, hoja: hojaAct, campos: hojaAct ? leerCampos() : null, ob }));
-    ir('hangar'); arrastrable(); $('#obra').onclick = () => Escena.saltarObra(); Escena.iniciar($('#cv'), decir, n => son[n]?.()).then(() => { if (cfg && !ob && !peleando) { pintar(); recordar(); } calentar(); }).catch(() => { $('#sin3d').hidden = false; });
+    ir('hangar'); arrastrable(); $('#obra').onclick = () => Escena.saltarObra(); Escena.iniciar($('#cv'), decir, n => son[n]?.()).then(() => { if (cfg && !ob && !peleando) { pintar(); recordar(); } calentar(); Escena.cine(v => $('#escena').classList.toggle('cine', v)); setTimeout(() => Escena.calienta().catch(() => {}), 1200); }).catch(() => { $('#sin3d').hidden = false; });
     const otroDia = () => { if (hoy() !== dia) { if (verMes === dia.slice(0, 7)) verMes = hoy().slice(0, 7); dia = hoy(); pintar(); } };
     setInterval(otroDia, 60000); document.addEventListener('visibilitychange', () => { if (!document.hidden) otroDia(); }); // al volver a la app otro día, se reinicia al instante
     const mide = () => { if (ob) document.body.style.setProperty('--alto', innerWidth >= 900 ? '0px' : ($('#inicio form')?.offsetHeight || 0) + 'px'); };
