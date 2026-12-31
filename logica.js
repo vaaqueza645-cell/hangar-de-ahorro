@@ -5,7 +5,7 @@ const Logica = (() => {
     { id: 'corazon', nombre: 'Núcleo de energía', pct: 2, tope: 200 },
     { id: 'botas', nombre: 'Botas cohete', pct: 7, tope: 600 },
     { id: 'guantes', nombre: 'Guantes de poder', pct: 14, tope: 1200 },
-    { id: 'casco', nombre: 'Casco de guardián', pct: 25, tope: 2500 },
+    { id: 'casco', nombre: 'Lentes de vuelo', pct: 25, tope: 2500 },
     { id: 'hombros', nombre: 'Hombreras', pct: 38, tope: 5000 },
     { id: 'armadura', nombre: 'Armadura', pct: 54, tope: 9000 },
     { id: 'alas', nombre: 'Alas de luz', pct: 75, tope: 15000 },
@@ -22,11 +22,11 @@ const Logica = (() => {
     { id: 'punos', nombre: 'Ráfaga de puños', que: 'Corre y termina con un gancho.' },
     { id: 'estrellas', nombre: 'Lluvia de estrellas', que: 'Estrellas que persiguen al enemigo.' },
     { id: 'cometa', nombre: 'Cometa Kusi', que: 'Salta, gira y cae como un cometa.' },
-    { id: 'cohete', nombre: 'Puño cohete', que: 'Lanza un puño gigante de luz.' },
+    { id: 'cohete', nombre: 'Puño cohete', que: 'Lanza el guante de Kusi hecho luz.' },
     { id: 'rayo', nombre: 'Rayo de sol', que: 'Junta el sol en sus manos y dispara.' },
     { id: 'terremoto', nombre: 'Rompesuelos', que: 'Parte el piso con los dos puños.' },
     { id: 'espada', nombre: 'Espada solar', que: 'Tres tajos y una explosión en cruz.' },
-    { id: 'condor', nombre: 'Cóndor de fuego', que: 'Llama a un cóndor que ataca en picada.' },
+    { id: 'condor', nombre: 'Fénix solar', que: 'Llama a un fénix que ataca en picada.' },
     { id: 'gransol', nombre: 'Gran Sol', que: 'Levanta un sol entero y lo lanza.' },
   ];
   // Cada tipo de gasto programado tiene su monstruo.
@@ -286,6 +286,6 @@ const Logica = (() => {
     const n = i >= 0 && dec.length >= 1 && dec.length <= 2 ? Number(t.slice(0, i).replace(/[.,]/g, '') + '.' + dec) : Number(t.replace(/[.,]/g, ''));
     return Math.round(n * 100) / 100;
   }
-  return { TROFEOS, COPAS, trofeoDe, metasVenta, PIEZAS, ATAQUES, MONSTRUOS, bichoDe, programar, INTERNO, LUGARES, deDonde, origenes, ENEMIGOS, RANGOS, calcular, consejos, leerMonto, planDe, limite, valorInversion, aFecha, deFecha, sumar, dias, mesMas, lunes, diasMes };
+  return { TROFEOS, COPAS, trofeoDe, metasVenta, PIEZAS, ATAQUES, MONSTRUOS, bichoDe, programar, periodo, INTERNO, LUGARES, deDonde, origenes, ENEMIGOS, RANGOS, calcular, consejos, leerMonto, planDe, limite, valorInversion, aFecha, deFecha, sumar, dias, mesMas, lunes, diasMes };
 })();
 if (typeof module !== 'undefined') module.exports = Logica;

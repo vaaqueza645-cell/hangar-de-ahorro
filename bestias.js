@@ -192,5 +192,5 @@ const Bestias = (() => {
     for (let i = 0; i < 6; i++) if (J['t' + i + '0']) for (let j = 0; j < 5; j++) g('t' + i + j, Math.sin(t * v * .8 - j * .8 + i * 1.4) * (.06 + j * .035) - ruge * .12, Math.sin(t * v * .6 - j * .7 + i) * (.05 + j * .04));
     if (J.tapa) { J.tapa.rotation.y = J.tapa.userData.r[1] + (cu.userData.gira ? t * (.6 + ira * 3) : 0); J.tapa.position.y = J.tapa.userData.p[1] + (cu.userData.gira ? 0 : Math.max(0, Math.sin(t * v * 2.2)) * .035 + ruge * (.3 + Math.sin(t * 30) * .05)); } if (J.gota) { const k = (t * .8) % 1; J.gota.position.y = J.gota.userData.p[1] - Math.max(0, k - .35) ** 2 * 1.9; J.gota.scale.setScalar(k < .35 ? .15 + k / .35 * .85 : Math.max(.01, 1 - Math.max(0, k - .9) * 10)); } if (J.lengua) J.lengua.scale.z = .75 + Math.sin(t * 2.4) * .08 + ruge * .7;
   }
-  return { usar(t) { T = t; }, crear, estatua, mover, IDS: () => Object.keys(HACER), tiene: id => !!HACER[id] };
+  return { usar(t) { T = t; }, nodo, registrar(o) { Object.assign(HACER, o); }, crear, estatua, mover, IDS: () => Object.keys(HACER), tiene: id => !!HACER[id] };
 })();

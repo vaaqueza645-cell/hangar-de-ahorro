@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="es" data-app="8b09e1b8">
+<html lang="es" data-app="f9355fb0">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -8,17 +8,17 @@
 <meta name="robots" content="noindex, nofollow"><meta name="format-detection" content="telephone=no">
 <link rel="manifest" href="app.webmanifest"><link rel="icon" href="iconos/icono-192.png"><link rel="apple-touch-icon" href="iconos/icono-180.png">
 <title>Hangar de ahorro</title>
-<meta name="claude:search" content="Juego de finanzas para el celular. Al anotar gastos, ingresos, ahorros e inversiones reales crece un mini robot 3D que empieza chiquito y se hace fuerte. Cada acción tiene su animación: el ahorro llena una bóveda y ataca al enemigo del mes, el gasto se vuelve un objeto, la inversión despega en un dron. Los gastos programados son monstruos que se debilitan al apartar dinero y se vencen al pagar. Pasarse del límite daña el robot. Cada venta deja un trofeo en una vitrina y hay copas por nivel de ventas del mes. Tiene metas de ahorro chica, mediana y grande, cuentas personal y de empresa, misiones, racha y niveles. App de presupuesto y ahorro gamificada, en español y en soles.">
+<meta name="claude:search" content="Juego de finanzas para el celular. Al anotar gastos, ingresos, ahorros e inversiones reales crecen Ren, un joven héroe, y su mini robot Kusi. Cada acción tiene su animación: el ahorro llena una bóveda y ataca al enemigo del mes, el gasto se vuelve un objeto, la inversión despega en un dron. Los gastos programados son monstruos que se debilitan al apartar dinero y se vencen al pagar. Pasarse del límite daña el robot. Cada venta deja un trofeo en una vitrina y hay copas por nivel de ventas del mes. Tiene metas de ahorro chica, mediana y grande, cuentas personal y de empresa, misiones, racha y niveles. App de presupuesto y ahorro gamificada, en español y en soles.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira:wght@400..700&family=Saira+Condensed:wght@600;700;800&display=swap">
-<link rel="stylesheet" href="estilo.css?v=8b09e1b8">
+<link rel="stylesheet" href="estilo.css?v=f9355fb0">
 </head>
 <body class="cargando">
 <div id="app">
   <section id="escena" aria-label="Hangar">
-    <canvas id="cv" tabindex="0" role="img" aria-label="Tu robot en 3D. Arrastra o usa las flechas para girarlo."></canvas>
+    <canvas id="cv" tabindex="0" role="img" aria-label="Ren y su robot en 3D. Arrastra o usa las flechas para girarlo."></canvas>
     <i class="banda a" aria-hidden="true"></i><i class="banda b" aria-hidden="true"></i>
-    <p id="sin3d" hidden>No se pudo cargar el robot en 3D. Tus cuentas funcionan igual.</p>
+    <p id="sin3d" hidden>No se pudo cargar a Ren en 3D. Tus cuentas funcionan igual.</p>
     <div id="hud">
       <button id="btnNivel" class="nivel" type="button"><b id="nNivel">1</b><span><strong id="nRango">Aprendiz</strong><i class="barra"><i id="nXp"></i></i></span></button>
       <span id="racha"></span>
@@ -49,15 +49,20 @@
 <dialog id="hoja" aria-labelledby="hojaTitulo"></dialog>
 <div id="tostada" role="status" aria-live="polite"></div>
 <div id="carga"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M14.5 1.5 4.6 13.2h5.6L7.9 22.5 19.4 9.8h-6z"/></svg><p id="cargaTxt">Abriendo el hangar…</p><i aria-hidden="true"></i></div>
-<script src="app.js?v=8b09e1b8"></script>
-<script src="logica.js?v=8b09e1b8"></script>
-<script src="modelos.js?v=8b09e1b8"></script>
-<script src="cabeza.js?v=8b09e1b8"></script>
-<script src="robot.js?v=8b09e1b8"></script>
-<script src="bestias.js?v=8b09e1b8"></script>
-<script src="poderes.js?v=8b09e1b8"></script>
-<script src="ciudad.js?v=8b09e1b8"></script>
-<script src="escena.js?v=8b09e1b8"></script>
-<script src="juego.js?v=8b09e1b8"></script>
+<script src="app.js?v=f9355fb0"></script>
+<script src="logica.js?v=f9355fb0"></script>
+<script src="modelos.js?v=f9355fb0"></script>
+<script src="suave.js?v=f9355fb0"></script>
+<script src="cabeza.js?v=f9355fb0"></script>
+<script src="robot.js?v=f9355fb0"></script>
+<script src="heroe.js?v=f9355fb0"></script>
+<script src="bestias.js?v=f9355fb0"></script>
+<script src="mutantes.js?v=f9355fb0"></script>
+<script src="ren.js?v=f9355fb0"></script>
+<script src="poderes.js?v=f9355fb0"></script>
+<script src="ciudad.js?v=f9355fb0"></script>
+<script src="comic.js?v=f9355fb0"></script>
+<script src="escena.js?v=f9355fb0"></script>
+<script src="juego.js?v=f9355fb0"></script>
 </body>
 </html>

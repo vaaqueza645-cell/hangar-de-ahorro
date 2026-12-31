@@ -1,0 +1,46 @@
+// Lenguaje de cómic para la pelea: tres viñetas en diagonal, letras de impacto y onda de aire.
+const Comic = (() => {
+  let T, ren, esc, vn, t = 0, vt = -1, dura = 1.3, quien = null, ondas = [], letras = {}, act = null; const P = Math.PI, L = (a, b, k) => a + (b - a) * k, lim = v => Math.max(0, Math.min(1, v)), sal = k => 1 - Math.pow(1 - lim(k), 3), V = (...a) => new T.Vector3(...a), mundo = o => o.getWorldPosition(V());
+  const ruido = 'float h(vec2 p){return fract(sin(dot(p,vec2(41.3,289.1)))*43758.5);}float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}';
+  /* ---------- Letras ---------- */
+  function dibuja(txt, c1, c2) {
+    const c = document.createElement('canvas'), x = c.getContext('2d'); c.width = 1024; c.height = 512; x.translate(512, 256); x.rotate(-.09); x.fillStyle = '#fff'; x.strokeStyle = '#141027'; x.lineWidth = 14; x.lineJoin = 'round'; x.beginPath(); for (let i = 0; i < 28; i++) { const a = i / 28 * P * 2, r = i % 2 ? .7 : .86 + (i * 7 % 5) * .035; x.lineTo(Math.cos(a) * 500 * r, Math.sin(a) * 240 * r); } x.closePath(); x.fill(); x.stroke();
+    x.transform(1, 0, -.16, 1, 0, 0); x.font = "800 250px 'Saira Condensed','Arial Narrow',sans-serif"; x.textAlign = 'center'; x.textBaseline = 'middle'; const q = Math.min(1, 760 / x.measureText(txt).width); x.scale(q, q * 1.05); x.lineWidth = 46; x.strokeText(txt, 0, 12); const g = x.createLinearGradient(0, -100, 0, 110); g.addColorStop(0, c1); g.addColorStop(1, c2); x.fillStyle = g; x.fillText(txt, 0, 12);
+    const tx = new T.CanvasTexture(c); tx.colorSpace = T.SRGBColorSpace; const m = new T.Mesh(new T.PlaneGeometry(4, 2), new T.MeshBasicMaterial({ map: tx, transparent: true, depthTest: false, depthWrite: false, toneMapped: false })); m.renderOrder = 20; m.visible = false; m.frustumCulled = false; m.raycast = () => {}; return m;
+  }
+  function letra(txt, c1 = '#fff27a', c2 = '#ff3b1f', s = 1.05) { if (!esc) return; if (act) act.m.visible = false; const m = letras[txt] ||= dibuja(txt, c1, c2); if (!m.parent) esc.add(m); act = { m, k: 0, s }; }
+  /* ---------- Onda de aire ---------- */
+  function onda(p, r = 7) { if (!esc) return; let o = ondas.find(q => q.k >= 1); if (!o) { if (ondas.length > 3) return; const m = new T.Mesh(new T.PlaneGeometry(1, 1), new T.ShaderMaterial({ uniforms: { t: { value: 0 }, k: { value: 0 } }, vertexShader: 'varying vec2 u;void main(){u=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: `uniform float t,k;varying vec2 u;${ruido}void main(){float r=length(u-.5)*2.,e=n(vec2(atan(u.y-.5,u.x-.5)*6.,t*9.))*.09;float a=smoothstep(.62,.84,r+e)*smoothstep(1.,.93,r+e*.4);gl_FragColor=vec4(vec3(1.),a*(1.-k)*.85);}`, transparent: true, depthWrite: false, side: T.DoubleSide, blending: T.AdditiveBlending, toneMapped: false })); m.frustumCulled = false; m.raycast = () => {}; m.renderOrder = 4; esc.add(m); o = { m }; ondas.push(o); } o.k = 0; o.r = r; o.m.position.copy(p); o.m.visible = true; }
+  /* ---------- Viñetas ---------- */
+  function monta() {
+    const e = new T.Scene(), c = new T.OrthographicCamera(-1, 1, 1, -1, -1, 1), l = [];
+    for (const [q, dx, fondo] of [[[[-1, .30], [1, .46], [1, 1], [-1, 1]], -1, '#ff9d1c'], [[[-1, -.38], [1, -.22], [1, .42], [-1, .26]], 1, '#5b2fd0'], [[[-1, -1], [1, -1], [1, -.26], [-1, -.42]], -1, '#e3203a']]) {
+      const g = new T.BufferGeometry(), y0 = Math.min(...q.map(p => p[1])), y1 = Math.max(...q.map(p => p[1])); g.setAttribute('position', new T.Float32BufferAttribute(q.flatMap(p => [p[0], p[1], 0]), 3)); g.setAttribute('uv', new T.Float32BufferAttribute(q.flatMap(p => [(p[0] + 1) / 2, (p[1] - y0) / (y1 - y0)]), 2)); g.setIndex([0, 1, 2, 0, 2, 3]);
+      const rt = new T.WebGLRenderTarget(4, 4, { type: T.HalfFloatType, samples: 4 }), m = new T.Mesh(g, new T.ShaderMaterial({ depthTest: false, uniforms: { m: { value: rt.texture }, t: { value: 0 }, c: { value: new T.Color(fondo) }, a: { value: 1 } }, vertexShader: 'varying vec2 u;void main(){u=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: `uniform sampler2D m;uniform vec3 c;uniform float t,a;varying vec2 u;${ruido}void main(){vec4 q=texture2D(m,u);vec2 d=(u-.5)*vec2(a,1.);float an=atan(d.y,d.x),r=length(d)/max(.5,a*.5);float l=step(.62,n(vec2(an*34.,floor(t*14.)*7.)))*smoothstep(.42,1.,r);vec3 f=mix(c*1.25,c*.35,smoothstep(0.,1.1,r));f=mix(f,vec3(1.),l*.8);vec3 o=mix(f,q.rgb,min(1.,q.a));o=mix(o,vec3(1.),l*.35*q.a);gl_FragColor=vec4(o,1.);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}` }));
+      Object.assign(m, { dx, rt, alto: (y1 - y0) / 2, renderOrder: 1, frustumCulled: false }); m.cam = new T.PerspectiveCamera(24, 1, .05, 60); e.add(m); l.push(m);
+      const w = .012, bp = []; for (const [i, j] of [[0, 1], [3, 2]]) { const A = q[i], B = q[j]; bp.push(A[0], A[1] - w, 0, B[0], B[1] - w, 0, B[0], B[1] + w, 0, A[0], A[1] - w, 0, B[0], B[1] + w, 0, A[0], A[1] + w, 0); } const bg = new T.BufferGeometry(); bg.setAttribute('position', new T.Float32BufferAttribute(bp, 3)); const bo = new T.Mesh(bg, new T.MeshBasicMaterial({ color: '#fff', depthTest: false, toneMapped: false, side: T.DoubleSide })); bo.renderOrder = 2; bo.frustumCulled = false; m.add(bo);
+    }
+    return { e, c, l };
+  }
+  function vinetas(he, vi, s = 1.3) { vn ||= monta(); quien = { he, vi }; vt = 0; dura = s; }
+  // Deja listos los colores de las viñetas antes de la primera pelea
+  async function calienta(cam, l) { vn ||= monta(); const r = vn.l[0].rt; if (r.width < 8) r.setSize(8, 8); for (const o of l) { if (!o) continue; const v = []; o.traverse(q => { v.push([q, q.visible]); q.visible = true; }); ren.setRenderTarget(r); const p = ren.compileAsync(o, cam, esc); ren.setRenderTarget(null); const p2 = ren.compileAsync(o, cam, esc); v.forEach(([q, k]) => { q.visible = k; }); await p; await p2; } }
+  const cierra = () => { vt = -1; quien = null; };
+  // Antes de dibujar la escena
+  function cuadro(dt, cam, asp) {
+    t += dt; for (const o of ondas) { if (o.k >= 1) continue; o.k = Math.min(1, o.k + dt / .7); o.m.visible = o.k < 1; o.m.material.uniforms.k.value = o.k; o.m.material.uniforms.t.value = t; o.m.scale.setScalar(.4 + sal(o.k) * o.r); o.m.quaternion.copy(cam.quaternion); }
+    if (act) { act.k += dt / 1.05; const k = act.k, m = act.m; if (k >= 1) { m.visible = false; act = null; } else { const e = k < .14 ? L(.2, 1.2, k / .14) : k < .24 ? L(1.2, 1, (k - .14) / .1) : 1, f = 2 * Math.tan(cam.fov * P / 360) * 5; m.visible = true; m.material.opacity = lim((1 - k) * 6); const q = V(0, .5, .5).unproject(cam).sub(cam.position).normalize(); const fr = V(0, 0, -1).applyQuaternion(cam.quaternion); m.position.copy(cam.position).addScaledVector(q, 5 / Math.max(.2, q.dot(fr))); m.scale.setScalar(e * act.s * Math.min(f * asp * .92, f * .62) / 4); m.quaternion.copy(cam.quaternion); m.rotateZ(Math.sin(t * 60) * .012 * (1 - k)); } }
+    if (vt >= 0) { vt += dt; if (vt > dura + .35) cierra(); }
+  }
+  // Después de dibujar la escena: cada viñeta mira a su personaje con su propia cámara
+  function pinta(cv) {
+    if (vt < 0 || !quien?.he.parent || !quien.vi.parent) return; const { he, vi } = quien, w = cv.width, h = cv.height, ca = mundo(he.J.cabeza), vc = mundo(vi.J.cabeza || vi), pu = mundo(he.J.manoDer), fon = esc.background, br = Suave.brillo.value, ac = ren.autoClear, som = ren.shadowMap.autoUpdate, s = he.d.s, sv = vi.scale.x; esc.background = null; Suave.brillo.value = 1; ren.shadowMap.autoUpdate = false;
+    const ve = esc.children.map(o => o.visible); vn.l.forEach((m, i) => {
+      m.position.x = m.dx * 2.2 * (1 - sal((vt - i * .13) / .2)) + m.dx * -2.2 * lim((vt - dura - i * .04) / .2) ** 3; m.visible = Math.abs(m.position.x) < 2.15; if (!m.visible) return;
+      const W = Math.round(w * .75), H = Math.max(4, Math.round(h * m.alto * .75)); if (m.rt.width !== W || m.rt.height !== H) m.rt.setSize(W, H); const c = m.cam; c.aspect = W / H; m.material.uniforms.a.value = c.aspect; m.material.uniforms.t.value = t; const d = 1 / Math.max(.75, c.aspect * .62), z = vt * .1, y = he.rotation.y, fr = (a, l) => V(Math.sin(a) * l, 0, Math.cos(a) * l);
+      if (i === 0) { const o = ca.clone().add(V(0, .43 * s, 0)); c.position.copy(o).add(fr(y - .32, (2.9 * d - z) * s)); c.lookAt(o); } else if (i === 1) { const o = vc.clone().add(V(0, .1, 0)); c.position.copy(o).add(fr(vi.rotation.y + .3, (4.6 * d - z) * sv)).add(V(0, -.25, 0)); c.lookAt(o); } else { const o = pu.clone(); c.position.copy(o).add(fr(y - .95, (3.4 * d - z) * s)).add(V(0, .25, 0)); c.lookAt(o); }
+      c.updateProjectionMatrix(); esc.children.forEach((o, j) => { if (!o.isLight) o.visible = ve[j] && (i === 1 ? o === vi : o === he); }); ren.setRenderTarget(m.rt); ren.setClearColor(0, 0); ren.autoClear = true; ren.clear(); ren.render(esc, c); });
+    esc.children.forEach((o, j) => { o.visible = ve[j]; }); ren.setRenderTarget(null); esc.background = fon; Suave.brillo.value = br; ren.shadowMap.autoUpdate = som; ren.autoClear = false; ren.clearDepth(); ren.render(vn.e, vn.c); ren.autoClear = ac;
+  }
+  return { calienta, iniciar(_T, r, e) { T = _T; ren = r; esc = e; }, letra, onda, vinetas, cierra, cuadro, pinta, get abierta() { return vt >= 0; } };
+})();

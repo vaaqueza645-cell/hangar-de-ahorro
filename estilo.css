@@ -148,3 +148,27 @@ dialog form,dialog .cuerpo{display:grid;gap:16px;padding:18px 18px max(20px,env(
 #pelea .abajo{transition:transform .35s var(--cajon)}.cine #pelea .abajo{transform:translateY(105%)}#pelea.apura{pointer-events:auto;cursor:pointer}#pelea .toca{position:absolute;bottom:max(18px,env(safe-area-inset-bottom));left:0;right:0;text-align:center;font-size:15px;color:#dfe6ff;opacity:0;transition:opacity .3s;pointer-events:none}.cine #pelea.apura .toca{opacity:1}
 @media(prefers-reduced-motion:reduce){.banda{transition:none}}
 .rival{display:grid;grid-template-columns:minmax(0,1fr) 116px;gap:10px;align-items:center}.retrato.gran,.retrato.gran img{width:116px;height:116px}.retrato.gran{margin:-6px -6px -2px 0;box-shadow:none}
+
+.recur{border:0;margin:0;padding:0;min-width:0;display:grid;gap:9px}.recur legend{padding:0;margin-bottom:6px;font-size:15px;font-weight:600}
+.rapidos{margin-top:-4px;gap:6px}.rapidos button{padding:4px 11px}.vez{display:inline-flex;align-items:center;gap:5px;margin-top:4px;padding:3px 9px 3px 7px;border-radius:9px;background:#14226a;color:#fff;font-size:13px;font-weight:600;line-height:1.3}.vez svg{width:14px;height:14px;fill:none;stroke:var(--maiz);stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}.vez.una{padding:3px 9px;background:#fff;color:var(--tinta)}
+
+/* Acabado de cómic: contorno de tinta, sombra plana y los colores del traje de Ren */
+:root{--rojo:#d3203a;--maiz:#ffc23a;--ink:2.5px solid var(--tinta)}
+h1,h2,.nivel b,#cargaTxt,.dano,#pelea .poder{font-style:italic}
+.btn{border:var(--ink);--bajo:var(--tinta)!important;border-radius:11px}.btn.claro{background:#fff}
+.redondo,.nivel,.cierra{border:var(--ink);box-shadow:0 3px 0 var(--tinta)}#racha:not(:empty){border:var(--ink);box-shadow:0 3px 0 var(--tinta)}
+.nivel b{border-radius:5px}.cierra{background:#fff;box-shadow:none}
+#panel{background:radial-gradient(circle,#c3cbf0 1.7px,transparent 2px) 0 0/11px 11px no-repeat,radial-gradient(circle,#c3cbf0 1.7px,transparent 2px) 0 0/11px 11px,var(--hueso);background:linear-gradient(#eef1ff00,var(--hueso) 130px),radial-gradient(circle,#b9c3ee 2px,transparent 2.4px) 0 0/12px 12px,var(--hueso);border-top:3px solid var(--tinta)}
+:is(.monstruo,.inv,.resumen,.ventas,.cartel,.alerta,.vacio,.cuanto){border:var(--ink);box-shadow:3px 4px 0 var(--tinta);border-radius:15px}.lugares p{border:2px solid var(--tinta);background:#fff}
+.medidor{border:2px solid var(--tinta);box-shadow:none}.medidor>i{border-radius:0 6px 6px 0;background-image:repeating-linear-gradient(-60deg,#ffffff2e 0 7px,transparent 7px 14px)}.monstruo .medidor>i{background-image:repeating-linear-gradient(-60deg,#ffffff2e 0 7px,transparent 7px 14px)}
+:is(.ventas,.resumen,.cartel) .medidor{border-color:#fff}
+.retrato,.ico{border:2px solid var(--tinta)}.cuadros .ico{border:0}.retrato.gran{border:0}
+.piezas .lista,.piezas .averiada{border:2px solid var(--tinta)}
+.chips span,.chips button,.elige span{border:2px solid transparent}.chips input:checked+span,.elige input:checked+span{border-color:var(--tinta);background:#1c3fb4}.chips input:checked+span .ico{border-color:#fff}
+.campo input,.campo select{border-color:var(--tinta)}
+nav{border-top:3px solid var(--tinta)}nav::before{background:#1c3fb4}#btnAnotar{border:var(--ink);box-shadow:inset 0 -4px 0 #d99a10,0 0 0 4px var(--petro2)}
+#globo{border:var(--ink);box-shadow:0 4px 0 var(--tinta);background:#fff}
+#pelea .abajo,#sala .pie,#inicio form,dialog{border-top:3px solid var(--tinta)}.punteria{border:var(--ink)}
+.dano{-webkit-text-stroke:12px var(--tinta);color:#fff27a}#pelea .poder{-webkit-text-stroke:11px var(--tinta);color:var(--maiz)}
+.trio .num{white-space:nowrap}
+@media(max-width:350px){#hud{gap:6px}.nivel{padding-right:9px;gap:7px}.nivel .barra{width:58px}#racha{font-size:13px;padding:5px 8px}.trio{gap:8px}.trio .num{font-size:21px}nav button{font-size:11.5px}}
