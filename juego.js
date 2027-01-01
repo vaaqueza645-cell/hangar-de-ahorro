@@ -137,10 +137,10 @@
   // Las filas aparecen una por una, al mismo tiempo que el celular o la tarjeta va pagando
   const queda = v => v < .005 ? 'Se terminó' : 'Quedan ' + S(v);
   // Hasta tres ventas con su nombre; el resto se junta en una sola línea
-  const juntas = l => l.length <= 3 ? l : [...l.slice(0, 2), { nombre: `Otras ${l.length - 2} ventas`, monto: Math.round(l.slice(2).reduce((t, p) => t + p.monto, 0) * 100) / 100, queda: l.at(-1).queda }];
+  const juntas = l => l.length <= 3 ? l : [...l.slice(0, 2), { nombre: `Otros ${l.length - 2} ingresos`, monto: Math.round(l.slice(2).reduce((t, p) => t + p.monto, 0) * 100) / 100, queda: l.at(-1).queda }];
   function filasDe(r) {
     const u = $('#oDe'); if (!r || !(r.partes.length || r.falta)) { u.hidden = true; u.innerHTML = ''; return; }
-    u.innerHTML = juntas(r.partes).map(p => `<li><span><b>${esc(p.nombre)}</b><small>${queda(p.queda)}</small></span><b class="num">−${S(p.monto)}</b></li>`).join('') + (r.falta > .004 ? `<li class="mal"><span><b>Sin respaldo</b><small>No queda ninguna venta</small></span><b class="num">−${S(r.falta)}</b></li>` : '') + (r.enLugar !== undefined ? `<li class="lugar ${r.enLugar < 0 ? 'mal' : ''}"><span>En ${LUG_EN[r.lugar]} te ${r.enLugar < 0 ? 'faltan' : 'quedan'}</span><b class="num">${S(Math.abs(r.enLugar))}</b></li>` : ''); u.hidden = false;
+    u.innerHTML = juntas(r.partes).map(p => `<li><span><b>${esc(p.nombre)}</b><small>${p.id === 'fuera' ? 'No toca tus ventas' : queda(p.queda)}</small></span><b class="num">−${S(p.monto)}</b></li>`).join('') + (r.falta > .004 ? `<li class="mal"><span><b>Sin respaldo</b><small>No queda ninguna venta</small></span><b class="num">−${S(r.falta)}</b></li>` : '') + (r.enLugar !== undefined ? `<li class="lugar ${r.enLugar < 0 ? 'mal' : ''}"><span>En ${LUG_EN[r.lugar]} te ${r.enLugar < 0 ? 'faltan' : 'quedan'}</span><b class="num">${S(Math.abs(r.enLugar))}</b></li>` : ''); u.hidden = false;
   }
   const LUG_EN = { yape: 'Yape o Plin', banco: 'el banco' };
   const verFilas = n => { const l = [...$('#oDe').children]; l.forEach((x, i) => x.classList.toggle('ver', i <= n)); };
@@ -321,6 +321,40 @@
     }; const f = hoja.querySelector('form'); f.addEventListener('input', ve); f.addEventListener('change', ve); ve();
   }
 
+  /* Elegir de dónde sale: la app lo decide sola, o lo marcas tú */
+  const ORIGEN = (lugar) => `<fieldset class="lug"><legend>¿De qué dinero sale?</legend>${seg('fModo', [['auto', 'Automático'], ['yo', 'Yo elijo']], 'auto')}</fieldset>${VEDE}<div id="fFuentes" class="fuentesEl" role="group" aria-label="Elige de qué dinero sale" hidden></div>${elegir('Lo saqué de', lugar)}`;
+  let elegidas = [];
+  const opcionesDe = f => [...[...E.origen.vivas].reverse().sort((a, b) => (a.id === 'antes') - (b.id === 'antes')).map(x => ({ id: x.id, nombre: x.nombre, nota: x.id === 'antes' ? 'Dinero sin una venta anotada' : `${{ venta: 'Venta', ingreso: 'Ingreso', retiro: 'Sacado de tu ahorro', inversion: 'Inversión que volvió' }[x.tipo] || 'Ingreso'}, ${diaCorto(x.fecha)}`, hay: x.queda, lugar: x.id === 'antes' ? '' : x.lugar, tarde: x.id !== 'antes' && x.fecha > f })),
+    ...E.metas.filter(m => m.guardado > .005).map(m => ({ id: 'meta:' + m.id, nombre: 'Ahorro de ' + m.nombre, nota: 'Bajará lo que llevas en esa meta', hay: Math.round(m.guardado * 100) / 100 })), { id: 'fuera', nombre: 'Dinero que no anoté', nota: 'No se descuenta de tus ventas', hay: Infinity }];
+  // Reparte el monto entre lo marcado, en el orden en que lo marcaste
+  function reparto() { const op = opcionesDe(val('fFecha') || hoy()); let falta = L.leerMonto(val('fMonto') || val('fPuesto')) || 0; const de = []; for (const id of elegidas) { const o = op.find(x => x.id === id); if (!o || o.tarde) continue; const q = Math.round(Math.min(o.hay, falta) * 100) / 100; if (q > .004) { de.push({ id, monto: q, o }); falta = Math.round((falta - q) * 100) / 100; } } return { de, falta, op }; }
+  function origenDe(sale = () => true) {
+    elegidas = []; const caja = $('#fFuentes'), lug = $('[name=fLug]').closest('fieldset'), m = $('#fMonto') || $('#fPuesto'); let pintado = '';
+    const ve = () => {
+      const yo = marcado('fModo') === 'yo' && sale(); caja.hidden = !yo; lug.hidden = false; if (!yo) return; const { de, falta, op } = reparto(), firma = op.map(o => o.id + !!o.tarde).join();
+      if (firma !== pintado) { pintado = firma; elegidas = elegidas.filter(id => op.some(o => o.id === id && !o.tarde)); caja.innerHTML = op.map((o, i) => `<label class="${o.tarde ? 'no' : ''}"><input type="checkbox" id="fSal-${i}" value="${esc(o.id)}" ${o.tarde ? 'disabled' : ''} ${elegidas.includes(o.id) ? 'checked' : ''}><span class="marca" aria-hidden="true"></span><span class="que"><b>${esc(o.nombre)}</b><small>${o.tarde ? 'Entró después de ese día' : esc(o.nota)}</small></span><span class="hay"><b class="num">${o.hay < Infinity ? S(o.hay) : ''}</b><small></small></span></label>`).join('') + '<p class="cubre" aria-live="polite"></p>'; }
+      caja.querySelectorAll('input').forEach(x => { const d = de.find(q => q.id === x.value); x.closest('label').querySelector('.hay small').textContent = d ? `Usas ${S(d.monto)}` : ''; });
+      const v = L.leerMonto(m.value), c = caja.querySelector('.cubre'); c.classList.toggle('mal', v > 0 && elegidas.length > 0 && falta > .004); c.textContent = !elegidas.length ? 'Marca uno o varios.' : !(v > 0) ? 'Escribe el monto.' : falta > .004 ? `Faltan ${S(falta)}. Marca otro dinero.` : 'Listo, cubre todo el monto.';
+      lug.hidden = elegidas.length > 0 && elegidas.every(id => id === 'fuera');
+    };
+    caja.addEventListener('change', e => {
+      const id = e.target.value, o = opcionesDe(hoy()).find(x => x.id === id); if (e.target.checked) elegidas.push(id); else elegidas = elegidas.filter(x => x !== id);
+      // Sin monto escrito, usa todo lo que tiene lo que marcaste
+      if (e.target.checked && !(L.leerMonto(m.value) > 0) && o.hay < Infinity) { m.value = String(o.hay); m.dispatchEvent(new Event('input', { bubbles: true })); }
+      if (e.target.checked && elegidas.length === 1 && o.lugar) $('#fLug-' + o.lugar).checked = true; $('#fError').textContent = ''; ve();
+    });
+    const f = hoja.querySelector('form'); f.addEventListener('input', ve); f.addEventListener('change', ve); verDe(() => sale() && marcado('fModo') !== 'yo'); ve();
+  }
+  // Lo que se guarda: de qué sale y, si sale de un ahorro, el retiro que baja esa meta
+  function origenFinal(ref, f) {
+    if (marcado('fModo') !== 'yo') return { retiros: [] }; if (!elegidas.length) return { mal: 'Marca de qué dinero sale, o usa Automático.' }; const { de, falta } = reparto(); if (falta > .004) return { mal: `Lo que marcaste no alcanza. Faltan ${S(falta)}.` };
+    const retiros = [], t = Date.now(), r = de.map((p, n) => { if (!p.id.startsWith('meta:')) return { id: p.id, monto: p.monto }; const id = nuevoId(f), mt = p.id.slice(5); retiros.push([id, { tipo: 'retiro', lugar: marcado('fLug'), cuenta: 'personal', monto: p.monto, detalle: 'De ' + p.o.nombre.slice(10), categoria: 'Retiro de ahorro', fecha: f, mes: f.slice(0, 7), creado: new Date(t - 50 + n).toISOString(), metaId: mt, inv: ref }]); return { id, monto: p.monto }; });
+    return { de: r, retiros };
+  }
+  // Guarda los retiros y la inversión juntos; si algo falla, no deja retiros sueltos
+  const conRetiros = async (retiros, f) => { const ya = []; try { for (const [id, d] of retiros) { await bd.set('movimientos/' + id, d); ya.push(id); } await f(); } catch (e) { for (const id of ya) await bd.borrar('movimientos/' + id).catch(() => {}); throw e; } };
+  const retirosDe = q => movs.filter(m => m.inv && q(m.inv)).map(({ id, ...d }) => [id, d]), quitaRetiros = async l => { for (const [id] of l) await bd.borrar('movimientos/' + id); }, poneRetiros = async l => { for (const [id, d] of l) await bd.set('movimientos/' + id, d); };
+
   const conteoDe = (a, b) => { if (!a && !b) return null; const y = a ? L.leerMonto(a) : 0, k = b ? L.leerMonto(b) : 0; return y >= 0 && k >= 0 ? { desde: new Date().toISOString(), dia: hoy(), yape: y, banco: k } : 'mal'; };
   const fuente = (f, i) => `<li class="${f.queda <= .004 ? 'fin' : ''}"><div class="fila sep"><span><b>${esc(f.nombre)}</b><small>${f.id === 'antes' ? 'Se usa al final' : nomDia(f.fecha)}${f.queda > .004 && i === 0 && f.id !== 'antes' ? '. Es la próxima en gastarse' : ''}</small></span><b class="num">${f.queda > .004 ? S(f.queda) : S(f.monto)}</b></div>${f.queda > .004 && f.id !== 'antes' ? `${medidor(f.queda, f.monto)}<small>Quedan ${S(f.queda)} de ${S(f.monto)}</small>` : ''}</li>`;
 
@@ -425,18 +459,19 @@
         <div data-de="mercaderia" class="dos">${campo('fUni', 'Figuras compradas', numero(i.unidades), 'inputmode="numeric" placeholder="1"')}${campo('fVen', 'Ya vendidas', numero(i.vendidas), 'inputmode="numeric" placeholder="0"')}</div>
         <div data-de="mercaderia">${campo('fGan', 'Ganancia que ya dejaron (S/)', numero(i.ganancia), din, 'Sin contar lo que te costaron.')}</div>
         <div data-de="deposito" class="dos">${campo('fTasa', 'Tasa anual, TREA (%)', numero(i.tasa), 'inputmode="decimal" placeholder="4.5"')}${campo('fPlazo', 'Plazo en días', numero(i.plazo), 'inputmode="numeric" placeholder="180"')}</div>
-        <div data-de="fondo">${campo('fValor', 'Cuánto vale hoy (S/)', numero(i.valor), din, 'Míralo en la app de tu banco y actualízalo cuando quieras.')}</div>${i.id ? '' : `<div id="fDonde">${VEDE}${elegir('Lo saqué de', 'banco')}</div>`}
-        ${L.aportes(i).length ? `<div><h3>Lo que agregaste después</h3><ul class="fuentes aportes">${L.aportes(i).map(x => `<li><div class="fila sep"><span><b class="num">${S(x.monto)}</b><small>${diaCorto(x.fecha)}${x.unidades ? `, ${x.unidades} ${x.unidades === 1 ? 'figura' : 'figuras'} más` : ''}</small></span><button class="liga" type="button" data-quita="${esc(x.k)}">Quitar</button></div></li>`).join('')}</ul></div>` : ''}
+        <div data-de="fondo">${campo('fValor', 'Cuánto vale hoy (S/)', numero(i.valor), din, 'Míralo en la app de tu banco y actualízalo cuando quieras.')}</div>${i.id ? '' : `<div id="fDonde">${ORIGEN('banco')}</div>`}
+        ${L.aportes(i).length ? `<div><h3>Lo que agregaste después</h3><ul class="fuentes aportes">${L.aportes(i).map(x => `<li><div class="fila sep"><span><b class="num">${S(x.monto)}</b><small>${diaCorto(x.fecha)}${x.unidades ? `, ${x.unidades} ${x.unidades === 1 ? 'figura' : 'figuras'} más` : ''}${txtDe(E.origen.de['i:' + i.id + ':' + x.k]) ? `<br>Salió ${esc(txtDe(E.origen.de['i:' + i.id + ':' + x.k]))}` : ''}</small></span><button class="liga" type="button" data-quita="${esc(x.k)}">Quitar</button></div></li>`).join('')}</ul></div>` : ''}
         <p class="error" id="fError" role="alert"></p>${i.id ? `<div class="fila"><button class="btn claro" type="button" id="fBorrar">Borrar</button><button class="btn">Guardar cambios</button></div>${i.tipo !== 'mercaderia' ? `<button class="liga" type="button" id="fFin">${i.fin ? 'Volver a activarla' : 'Ya la retiré'}</button>` : ''}` : '<button class="btn ancho">Anotar inversión</button>'}</form>`;
-      const ve = () => hoja.querySelectorAll('[data-de]').forEach(d => { d.hidden = d.dataset.de !== marcado('fInv'); }) || ($('#fDonde') && ($('#fDonde').hidden = marcado('fInv') === 'mercaderia')); ve(); if (!i.id) verDe(() => marcado('fInv') !== 'mercaderia'); hoja.querySelectorAll('[name=fInv]').forEach(x => x.addEventListener('change', ve));
+      const ve = () => hoja.querySelectorAll('[data-de]').forEach(d => { d.hidden = d.dataset.de !== marcado('fInv'); }) || ($('#fDonde') && ($('#fDonde').hidden = marcado('fInv') === 'mercaderia')); ve(); if (!i.id) origenDe(() => marcado('fInv') !== 'mercaderia'); hoja.querySelectorAll('[name=fInv]').forEach(x => x.addEventListener('change', ve));
       const { id, ...ant } = i;
       hoja.querySelectorAll('[data-quita]').forEach(b => { b.onclick = async () => {
         const x = L.aportes(i).find(q => q.k === b.dataset.quita); if (!x) return; const d = { aportes: L.aportes(i).filter(q => q !== x) };
         if (x.unidades) { d.unidades = (i.unidades || 1) - x.unidades; if (d.unidades < Math.max(1, i.vendidas || 0)) return error('Ya vendiste figuras de esa compra. No se puede quitar.'); }
         if (i.tipo === 'fondo' && i.valor != null) d.valor = Math.max(0, Math.round((i.valor - x.monto) * 100) / 100);
-        if (await escribir(() => bd.update('inversiones/' + id, d))) { cerrar(); tostada(`Quitaste ${S(x.monto)}`, 'Deshacer', () => escribir(() => bd.set('inversiones/' + id, ant))); }
+        const rs = retirosDe(r => r === 'i:' + id + ':' + x.k);
+        if (await escribir(async () => { await bd.update('inversiones/' + id, d); await quitaRetiros(rs); })) { cerrar(); tostada(`Quitaste ${S(x.monto)}`, 'Deshacer', () => escribir(async () => { await poneRetiros(rs); await bd.set('inversiones/' + id, ant); })); }
       }; });
-      if (id) { $('#fBorrar').onclick = async () => { if (await escribir(() => bd.borrar('inversiones/' + id))) { cerrar(); tostada('Inversión borrada', 'Deshacer', () => escribir(() => bd.set('inversiones/' + id, ant))); } }; if ($('#fFin')) $('#fFin').onclick = async () => { if (!i.fin) return abrir('volvio', { id }); const { vuelta, vueltaEn, vueltaLugar, ...sin } = ant; if (await escribir(() => bd.set('inversiones/' + id, { ...sin, fin: '' }))) cerrar(); }; }
+      if (id) { $('#fBorrar').onclick = async () => { const rs = retirosDe(r => r === 'i:' + id || r.startsWith('i:' + id + ':')); if (await escribir(async () => { await bd.borrar('inversiones/' + id); await quitaRetiros(rs); })) { cerrar(); tostada('Inversión borrada', 'Deshacer', () => escribir(async () => { await poneRetiros(rs); await bd.set('inversiones/' + id, ant); })); } }; if ($('#fFin')) $('#fFin').onclick = async () => { if (!i.fin) return abrir('volvio', { id }); const { vuelta, vueltaEn, vueltaLugar, ...sin } = ant; if (await escribir(() => bd.set('inversiones/' + id, { ...sin, fin: '' }))) cerrar(); }; }
       return async () => {
         const t = marcado('fInv'), v = L.leerMonto(val('fPuesto')), f = val('fFecha'), n = k => { const x = L.leerMonto(val(k)); return x > 0 ? x : 0; };
         if (!(v > 0)) return error('Escribe cuánto pusiste.'); if (!f || f > hoy()) return error('Elige un día que no sea futuro.');
@@ -444,21 +479,21 @@
         if (t === 'mercaderia') { d.unidades = Math.round(n('fUni')) || 1; d.vendidas = Math.round(n('fVen')); d.ganancia = n('fGan'); if (d.vendidas > d.unidades) return error('No puedes vender más figuras de las que compraste.'); }
         if (t === 'deposito') { d.tasa = n('fTasa'); d.plazo = Math.round(n('fPlazo')); if (!d.tasa) return error('Escribe la tasa anual. Está en tu contrato o en la app del banco.'); if (d.tasa > 100) return error('Esa tasa es demasiado alta. Revísala.'); }
         if (t === 'fondo') d.valor = val('fValor') ? n('fValor') : L.puestoEn(d); if (!id && t !== 'mercaderia') d.lugar = marcado('fLug');
-        if (id) { if (await escribir(() => bd.set('inversiones/' + id, d))) { cerrar(); tostada('Cambios guardados'); } return; } const nid = nuevoId(f);
-        await conObra(() => bd.set('inversiones/' + nid, d), () => invs.some(x => x.id === nid), () => ({ obra: 'inversion', con: { tipo: t, monto: v, origen: pagan('i:' + nid) }, de: E.origen.de['i:' + nid], titulo: d.nombre, monto: v, clase: 'oro', sub: t === 'mercaderia' ? `${d.unidades} ${d.unidades === 1 ? 'figura lista' : 'figuras listas'} para vender` : t === 'deposito' ? `Al ${d.tasa} % anual${d.plazo ? ` por ${d.plazo} días` : ''}` : 'Un dron nuevo entra a tu hangar', avisa: 'Un dron nuevo entró a tu hangar' }));
+        if (id) { if (await escribir(() => bd.set('inversiones/' + id, d))) { cerrar(); tostada('Cambios guardados'); } return; } const nid = nuevoId(f), og = t === 'mercaderia' ? { retiros: [] } : origenFinal('i:' + nid, f); if (og.mal) return error(og.mal); if (og.de) d.de = og.de;
+        await conObra(() => conRetiros(og.retiros, () => bd.set('inversiones/' + nid, d)), () => invs.some(x => x.id === nid), () => ({ obra: 'inversion', con: { tipo: t, monto: v, origen: pagan('i:' + nid) }, de: E.origen.de['i:' + nid], titulo: d.nombre, monto: v, clase: 'oro', sub: t === 'mercaderia' ? `${d.unidades} ${d.unidades === 1 ? 'figura lista' : 'figuras listas'} para vender` : t === 'deposito' ? `Al ${d.tasa} % anual${d.plazo ? ` por ${d.plazo} días` : ''}` : 'Un dron nuevo entra a tu hangar', avisa: 'Un dron nuevo entró a tu hangar' }));
       };
     },
     // Ponerle más dinero a una inversión que ya existe
     sumar(a) {
       const i = invs.find(x => x.id === a.id); if (!i) return; const v0 = L.valorInversion(i, hoy()), fig = i.tipo === 'mercaderia';
-      hoja.innerHTML = `<form>${cab('Agregar a ' + esc(i.nombre))}<p>Ya tiene ${S(v0.puesto)}. ¿Cuánto le agregas?</p>${monto()}<p class="suma" id="fSuma" aria-live="polite" hidden></p>${campo('fFecha', 'Día en que lo pusiste', hoy(), `type="date" min="${i.fecha}" max="${hoy()}"`)}${fig ? campo('fMasUni', 'Figuras nuevas', '', 'inputmode="numeric" placeholder="0"', 'Déjalo vacío si fue otro costo, como el envío.') : `${VEDE}${elegir('Lo saqué de', ultimoLugar(false))}`}${i.tipo === 'deposito' ? `<p class="suave">${v0.vence ? v0.faltan > 0 ? `Vence el mismo día, en ${v0.faltan} ${v0.faltan === 1 ? 'día' : 'días'}. ` : 'Este depósito ya venció. Si tu banco lo renovó, cambia primero la fecha en Editar. ' : ''}Lo nuevo gana interés desde el día en que lo pusiste.</p>` : ''}<p class="error" id="fError" role="alert"></p><button class="btn ancho">Agregar dinero</button></form>`;
-      const ve = () => { const v = L.leerMonto(val('fMonto')); $('#fError').textContent = ''; $('#fSuma').hidden = !(v > 0); if (v > 0) $('#fSuma').innerHTML = `Quedará con <b class="num">${S(v0.puesto + v)}</b>`; }; $('#fMonto').addEventListener('input', ve); if (!fig) verDe();
+      hoja.innerHTML = `<form>${cab('Agregar a ' + esc(i.nombre))}<p>Ya tiene ${S(v0.puesto)}. ¿Cuánto le agregas?</p>${monto()}<p class="suma" id="fSuma" aria-live="polite" hidden></p>${campo('fFecha', 'Día en que lo pusiste', hoy(), `type="date" min="${i.fecha}" max="${hoy()}"`)}${fig ? campo('fMasUni', 'Figuras nuevas', '', 'inputmode="numeric" placeholder="0"', 'Déjalo vacío si fue otro costo, como el envío.') : ORIGEN(ultimoLugar(false))}${i.tipo === 'deposito' ? `<p class="suave">${v0.vence ? v0.faltan > 0 ? `Vence el mismo día, en ${v0.faltan} ${v0.faltan === 1 ? 'día' : 'días'}. ` : 'Este depósito ya venció. Si tu banco lo renovó, cambia primero la fecha en Editar. ' : ''}Lo nuevo gana interés desde el día en que lo pusiste.</p>` : ''}<p class="error" id="fError" role="alert"></p><button class="btn ancho">Agregar dinero</button></form>`;
+      const ve = () => { const v = L.leerMonto(val('fMonto')); $('#fError').textContent = ''; $('#fSuma').hidden = !(v > 0); if (v > 0) $('#fSuma').innerHTML = `Quedará con <b class="num">${S(v0.puesto + v)}</b>`; }; $('#fMonto').addEventListener('input', ve); if (!fig) origenDe();
       return async () => {
         const v = L.leerMonto(val('fMonto')), f = val('fFecha'), u = fig ? Math.round(L.leerMonto(val('fMasUni')) || 0) : 0; if (!(v > 0)) return error('Escribe cuánto le agregas.');
         if (!/^\d{4}-\d\d-\d\d$/.test(f) || f > hoy()) return error('Elige un día que no sea futuro.'); if (f < i.fecha) return error('Ese día la inversión todavía no empezaba.');
-        const k = Date.now().toString(36), x = { k, monto: v, fecha: f, creado: new Date().toISOString(), ...(fig ? u ? { unidades: u } : {} : { lugar: marcado('fLug') }) }, d = { aportes: [...L.aportes(i), x] };
+        const k = Date.now().toString(36), og = fig ? { retiros: [] } : origenFinal('i:' + i.id + ':' + k, f); if (og.mal) return error(og.mal); const x = { k, ...(og.de ? { de: og.de } : {}), monto: v, fecha: f, creado: new Date().toISOString(), ...(fig ? u ? { unidades: u } : {} : { lugar: marcado('fLug') }) }, d = { aportes: [...L.aportes(i), x] };
         if (u) d.unidades = (i.unidades || 1) + u; if (i.tipo === 'fondo' && i.valor != null) d.valor = Math.round((i.valor + v) * 100) / 100; const de = 'i:' + i.id + ':' + k;
-        await conObra(() => bd.update('inversiones/' + i.id, d), () => L.aportes(invs.find(q => q.id === i.id) || {}).some(q => q.k === k), () => ({ obra: 'aporte', con: { tipo: i.tipo, monto: v, origen: fig ? undefined : pagan(de) }, de: E.origen.de[de], titulo: `Más para ${i.nombre}`, monto: v, signo: '+', clase: 'oro', sub: `Ahora tiene ${S(v0.puesto + v)}`, avisa: `${i.nombre} ahora tiene ${S(v0.puesto + v)}` }));
+        await conObra(() => conRetiros(og.retiros, () => bd.update('inversiones/' + i.id, d)), () => L.aportes(invs.find(q => q.id === i.id) || {}).some(q => q.k === k), () => ({ obra: 'aporte', con: { tipo: i.tipo, monto: v, origen: fig ? undefined : pagan(de) }, de: E.origen.de[de], titulo: `Más para ${i.nombre}`, monto: v, signo: '+', clase: 'oro', sub: `Ahora tiene ${S(v0.puesto + v)}`, avisa: `${i.nombre} ahora tiene ${S(v0.puesto + v)}` }));
       };
     },
     vender(a) {
