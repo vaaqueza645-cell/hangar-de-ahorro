@@ -135,6 +135,33 @@ const Escena = (() => {
   }
 
   const BX = -2.0, BZ = -1.55, CAP = 150;
+  /* Vitrina del mes: al fondo se juntan los trofeos de todas las ventas del mes. Los de hoy van adelante, en la orilla.
+     Por dentro es una sola imagen con las fotos de los trofeos, así pesa lo mismo con 3 que con 40. */
+  let vitrina = null, firmaV = ''; const VIT = { x: 1.62, y: 1.02, z: -2.75, w: 1.5, h: 2.05 };
+  function hacerVitrina() {
+    const { bloque: B, G } = M, { w, h } = VIT, lz = c => new T.MeshBasicMaterial({ color: c, toneMapped: false }), cu = (a, b, c, m, x, y, z) => { const q = new T.Mesh(new T.BoxGeometry(a, b, c), m); q.position.set(x, y, z); return q; };
+    const f = G(B(w + .22, .16, .6, '#eef2ff', 0, -.1, 0, { k: .04 }), B(w + .1, .9, .46, '#2a3f9e', 0, -.62, 0, { k: .05 }), B(w * .5, .07, .5, '#ffb61c', 0, -.5, 0, { k: .02 }), B(w + .22, .2, .6, '#eef2ff', 0, h + .1, 0, { k: .05 }), B(w * .62, .1, .64, '#f0241f', 0, h + .1, 0, { k: .03 }), cu(w, h, .06, lz('#0d1540'), 0, h / 2, -.2));
+    for (const s of [1, -1]) f.add(B(.1, h, .5, '#eef2ff', (w / 2 + .05) * s, h / 2, 0, { k: .03 }), cu(.035, h - .1, .035, lz('#43dcff'), (w / 2 - .02) * s, h / 2, .2));
+    const cara = plano(w, h, new T.MeshBasicMaterial({ toneMapped: false })); cara.position.set(0, h / 2, .02); cara.name = 'dentro'; cara.visible = false; const br = brillo('#43dcff', 2.6, .22); br.position.set(0, h / 2, -.3);
+    vitrina = G(M.fusionar(f), cara, br); vitrina.position.set(VIT.x, VIT.y, VIT.z); vitrina.rotation.y = -.26; vitrina.userData.vitrina = true; return vitrina;
+  }
+  async function llenarVitrina(v) {
+    const k = JSON.stringify([v.mes, v.ids, v.antes]); if (!vitrina || k === firmaV) return; firmaV = k; const TOPE = 25, n = v.ids.length, col = n && n <= 4 ? 2 : n <= 9 ? 3 : n <= 16 ? 4 : 5, fil = Math.max(n && n <= 4 ? 2 : 3, Math.min(5, Math.ceil(n / col))), ver = n > TOPE ? v.ids.slice(-(TOPE - 1)) : v.ids, im = {};
+    const pausita = ms => new Promise(r => setTimeout(r, ms)), c = vitrina.getObjectByName('dentro'), primera = !c.material.map; if (primera) await pausita(1400); // primero el hangar, luego la vitrina
+    for (const id of new Set(ver)) { while (modo === 'obra' || modo === 'combate') await pausita(300); if (k !== firmaV) return; const s = Escena.foto(id, '#1b2c78'); if (s) { const i = im[id] = new Image(); await new Promise(r => { i.onload = i.onerror = r; i.src = s; }); } await pausita(90); }
+    if (k !== firmaV) return;
+    const t = lienzo(600, 820, (x, w, h) => {
+      const g = x.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#2b45ad'); g.addColorStop(.5, '#1b2c78'); g.addColorStop(1, '#101b56'); x.fillStyle = g; x.fillRect(0, 0, w, h); x.textAlign = 'center'; x.textBaseline = 'middle';
+      x.fillStyle = '#ffd257'; x.font = '800 84px "Saira Condensed","Arial Narrow",sans-serif'; x.fillText(v.mes.toUpperCase(), w / 2, 62); const Y = 120, P = (h - Y - 14) / fil, C = (w - 40) / col;
+      for (let f = 0; f < fil; f++) { const y = Y + (f + 1) * P - 16; x.fillStyle = 'rgba(67,220,255,.16)'; x.fillRect(20, y - P + 26, w - 40, P - 26); x.fillStyle = '#8fe6ff'; x.fillRect(20, y, w - 40, 7); x.fillStyle = '#0b1340'; x.fillRect(20, y + 7, w - 40, 8); }
+      const l = Math.min(C * .98, P - 24), sitio = i => [20 + C * (i % col + .5), Y + (Math.floor(i / col) + 1) * P - 16];
+      ver.forEach((id, i) => { const [a, b] = sitio(i); x.save(); x.beginPath(); x.rect(a - C / 2, b - l, C, l); x.clip(); if (im[id]?.width) x.drawImage(im[id], a - l / 2, b - l * 1.0, l, l); x.restore(); });
+      if (n > ver.length) { const [a, b] = sitio(TOPE - 1); x.fillStyle = '#fff'; x.font = '800 62px "Saira Condensed","Arial Narrow",sans-serif'; x.fillText('+' + (n - ver.length), a, b - l / 2); }
+      if (!n) { x.fillStyle = '#eaf3ff'; x.font = '700 50px "Saira Condensed","Arial Narrow",sans-serif'; ['Tu primera', 'venta del mes', 'va aquí'].forEach((s, i) => x.fillText(s, w / 2, Y + P * (i + .5))); }
+      x.globalAlpha = .1; x.fillStyle = '#fff'; x.beginPath(); x.moveTo(w * .1, h); x.lineTo(w * .42, h); x.lineTo(w * .95, 0); x.lineTo(w * .63, 0); x.fill();
+    });
+    c.visible = true; c.material.map?.dispose(); c.material.map = t; c.material.needsUpdate = true;
+  }
   function hacerBoveda() {
     const { toon, bloque: B, G } = M, cil = (a, b, h, c, y, k = 28) => M.malla(new T.CylinderGeometry(a, b, h, k), typeof c === 'string' ? toon(c) : c, 0, y, 0, false), oro = toon('#ffb61c', 2);
     const v = new T.Mesh(new T.CylinderGeometry(.55, .55, 2.5, 32, 1, true), new T.MeshStandardMaterial({ color: '#cfe4ff', transparent: true, opacity: .26, roughness: .05, metalness: .1, side: T.DoubleSide, depthWrite: false })), br = new T.Mesh(new T.CylinderGeometry(.557, .557, 2.4, 6, 1, true, .28, .34), new T.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: .34, depthWrite: false, toneMapped: false })); v.position.y = br.position.y = 1.25;
@@ -301,6 +328,7 @@ const Escena = (() => {
     const h = rc.intersectObjects([robot, ...(robot.piso || []), boveda].filter(Boolean), true)[0];
     // Los drones son chicos y se mueven: basta tocar cerca. Si pasan por detrás de Ren, gana Ren.
     if (drones.visible && modo === 'hangar') { const x = e.clientX - r.left, y = e.clientY - r.top, l = drones.children.filter(q => q.uid && !q.quieto).map(q => { const p = q.position.clone().project(cam); return [q, Math.hypot((p.x + 1) / 2 * r.width - x, (1 - p.y) / 2 * r.height + 8 - y)]; }).sort((a, b) => a[1] - b[1])[0]; if (l && l[1] < (h ? 20 : 44)) { const p = l[0].position; alSonar('pop'); estallar(p.x, p.y, p.z, 8, ['#fff', '#8fe6ff'], .5, 1.6, 1); return alTocar('dron', l[0].uid); } }
+    if ((!h || h.object.parent === boveda) && vitrina && rc.intersectObject(vitrina, true).some(q => !h || q.distance < h.distance)) return alTocar('vitrina');
     if (!h) return alTocar(null); let o = h.object, zona = null, pz = null; while (o && o !== boveda) { pz ||= o.userData.pieza; zona ||= o.userData.zona; o = o.parent; } if (o === boveda) { estallar(BX, 2.6, BZ, 14); return alTocar('boveda'); }
     estallar(h.point.x, h.point.y, h.point.z, 5, ['#fff3cf'], .4, 2, 1); gesto({ cabeza: 'mimo', panza: 'risa', brazo: 'saluda', pierna: 'salta' }[zona] || 'curioso'); alTocar(zona, pz);
   }
@@ -314,13 +342,13 @@ const Escena = (() => {
       firma = f; const y = robot; robot = Ren.armar({ piezas: d.piezas, tono: d.tono || 0, g }); esc.add(robot); robot.piso = []; if (cara === 'normal' || cara === 'triste') cara = animo(); pintarCara(cara);
       d.piezas.filter(p => p.estado === 'suelta').forEach((p, n) => { const q = Ren.suelta(p.id, d.tono || 0), a = [2.45, .72, 1.9, 1.2, 2.9, .3, 3.4, -.2][n % 8]; q.rotation.y = a * 2; q.position.set(Math.cos(a) * 1.6, q.radio + .02, Math.sin(a) * 1.05 + .4); q.visible = !sinPiso; esc.add(q); robot.piso.push(q); }); if (y) { (y.piso || []).forEach(soltar); soltar(y); } if (!actuando && modo === 'hangar' && y && Math.abs(y.alto - robot.alto) > .02) camIr('hangar', 400);
     }
-    const ft = JSON.stringify(d.trofeos || []); if (ft !== firmaT) { firmaT = ft; [...orilla.children].forEach(soltar); (d.trofeos || []).slice(-8).forEach((t, i) => { const o = M.trofeo(t); o.position.copy(SITIO(i)); o.rotation.y = SITIO.a(i) * .5; o.scale.setScalar(.46); orilla.add(o, sombraDe(.62, o.position.x, o.position.z, .004, .75)); }); }
+    if (d.vitrina) llenarVitrina(d.vitrina); const ft = JSON.stringify(d.trofeos || []); if (ft !== firmaT) { firmaT = ft; [...orilla.children].forEach(soltar); (d.trofeos || []).slice(-8).forEach((t, i) => { const o = M.trofeo(t); o.position.copy(SITIO(i)); o.rotation.y = SITIO.a(i) * .5; o.scale.setScalar(.46); orilla.add(o, sombraDe(.62, o.position.x, o.position.z, .004, .75)); }); }
     const fb = JSON.stringify(d.monstruos || []); if (fb !== firmaB) { firmaB = fb; [...bichos.children].forEach(soltar); (d.monstruos || []).slice(0, 3).forEach(m => { const o = Bestias.estatua(m.id); Object.assign(o, { tam: lim(m.tam || 1, .85, 1.12) * o.f, cerca: m.cerca || 0, furia: m.furia, fase: azar(0, 6) }); bichos.add(o); }); }
     const fe = JSON.stringify([d.enemigo, d.drones]); if (fe !== firmaE) { firmaE = fe; soltar(enemigo); enemigo = null; if (d.enemigo) { enemigo = Bestias.crear(d.enemigo); esc.add(enemigo); } [...drones.children].forEach(soltar); (d.drones || []).slice(0, 7).forEach(t => drones.add(M.dron(t))); } drones.children.forEach((q, i) => { q.uid = (d.dronesId || [])[i]; }); colocar();
   }
   // Mientras avanza el mes, el enemigo se acerca a la puerta del hangar.
   // Los monstruos programados rondan afuera; cuanto menos falta para el pago, más cerca. Los vencidos ya entraron.
-  // Las últimas ventas quedan paradas en la orilla de la plataforma, a los lados de Kusi.
+  // Las ventas de hoy quedan paradas en la orilla de la plataforma, a los lados de Kusi.
   const SITIO = i => V(Math.sin(SITIO.a(i)) * 1.78, 0, Math.cos(SITIO.a(i)) * 1.78); SITIO.a = i => [.52, -.52, .8, -.8, 1.08, -1.08, 1.36, -1.36][i % 8];
   const LUGAR = [[-1.45, 0], [2.75, -.9], [-2.6, -1.4]], ADENTRO = [[1.95, -2.2], [-1.15, -3.3], [2.5, -3.7]];
   function colocar() {
@@ -642,7 +670,7 @@ const Escena = (() => {
       ren = new T.WebGLRenderer({ canvas: cv, antialias: true, powerPreference: 'high-performance' }); ren.shadowMap.enabled = true; ren.shadowMap.type = T.PCFSoftShadowMap; ren.toneMapping = T.NeutralToneMapping; ren.toneMappingExposure = 1.06;
       esc = new T.Scene(); esc.background = new T.Color('#101a45'); cam = new T.PerspectiveCamera(30, 1, .1, 80); ambiente();
       const n = noche(); hemi = new T.HemisphereLight('#b4ccff', '#4a4a86', 1.45); hemi.base = hemi.intensity; esc.add(hemi); sol = new T.DirectionalLight(n ? '#eef2ff' : '#fff0d6', 2.6); sol.position.set(-4.5, 8.5, 7); sol.castShadow = true; sol.shadow.mapSize.set(1024, 1024); Object.assign(sol.shadow.camera, { left: -4.4, right: 4.4, top: 6, bottom: -3, near: 1, far: 24 }); sol.shadow.bias = -.0006; sol.shadow.normalBias = .03; sol.shadow.radius = 4; esc.add(sol); contra = new T.DirectionalLight(n ? '#7fb4ff' : '#ffd9a6', 2.5); contra.position.set(4, 5, -7); esc.add(contra);
-      interior = M.G(); { const mete = esc.add; esc.add = (...o) => { interior.add(...o); return esc; }; cielo(); hangar(); hacerBoveda(); esc.add = mete; } esc.add(interior); reunirBasicos(); if (typeof Ciudad !== 'undefined') { ciudad = Ciudad.crear(T); ciudad.visible = false; esc.add(ciudad); } efectos(); F.iniciar(T, esc, ren, cam); Comic.iniciar(T, ren, esc); drones = M.G(); bichos = M.G(); orilla = M.G(); esc.add(drones, bichos, orilla); pose('reposo', 1); lista = true; encuadre(); const ro = new ResizeObserver(encuadre); ro.observe(cv); gestos(); if (datos) poner(datos); ultimo = performance.now(); requestAnimationFrame(cuadro);
+      interior = M.G(); { const mete = esc.add; esc.add = (...o) => { interior.add(...o); return esc; }; cielo(); hangar(); hacerBoveda(); esc.add(hacerVitrina()); esc.add = mete; } esc.add(interior); reunirBasicos(); if (typeof Ciudad !== 'undefined') { ciudad = Ciudad.crear(T); ciudad.visible = false; esc.add(ciudad); } efectos(); F.iniciar(T, esc, ren, cam); Comic.iniciar(T, ren, esc); drones = M.G(); bichos = M.G(); orilla = M.G(); esc.add(drones, bichos, orilla); pose('reposo', 1); lista = true; encuadre(); const ro = new ResizeObserver(encuadre); ro.observe(cv); gestos(); if (datos) poner(datos); ultimo = performance.now(); requestAnimationFrame(cuadro);
       camIr('hangar', 1900); anima(1700, k => { puerta.position.y = 2.7 + k * 6.6; }).then(() => { puerta.visible = false; });
     },
     // Retrato de un monstruo o enemigo para las tarjetas
@@ -655,7 +683,7 @@ const Escena = (() => {
     // Entrar a la sala es un corte de cámara: está lejos del hangar
     async sala(d) { if (!lista) return; await cortaGesto(); sala ||= montarSala(); sala.visible = true; if (modo !== 'sala') { modo = 'sala'; nCam++; vista = encuadra('salaLejos'); camIr('sala', 900, E.sale); } llenarSala(d); },
     salirSala() { if (modo !== 'sala') return; modo = 'hangar'; sala.vez++; [...sala.puestos.children].forEach(soltar); sala.visible = false; nCam++; vista = encuadra('hangar'); },
-    marco, poner, estallar, gesto, activar(v) { activa = v; if (v && lista) { ultimo = performance.now() - 30; encuadre(); } }, mirar(a) { vel = 0; giro = a; }, dondeDrones() { const r = cv.getBoundingClientRect(); return drones.children.filter(q => q.uid && !q.quieto).map(q => { const p = q.position.clone().project(cam); return { uid: q.uid, x: r.left + (p.x + 1) / 2 * r.width, y: r.top + (1 - p.y) / 2 * r.height }; }); }, saltarObra() { if (actuando) { rapido = true; [...tweens].forEach(cerrar); monedas.l.forEach(m => { m.t0 = 0; }); } },
+    marco, poner, estallar, gesto, activar(v) { activa = v; if (v && lista) { ultimo = performance.now() - 30; encuadre(); } }, mirar(a) { vel = 0; giro = a; }, dondeVitrina() { const r = cv.getBoundingClientRect(), p = vitrina.localToWorld(V(0, VIT.h / 2, .1)).project(cam); return { x: r.left + (p.x + 1) / 2 * r.width, y: r.top + (1 - p.y) / 2 * r.height }; }, dondeDrones() { const r = cv.getBoundingClientRect(); return drones.children.filter(q => q.uid && !q.quieto).map(q => { const p = q.position.clone().project(cam); return { uid: q.uid, x: r.left + (p.x + 1) / 2 * r.width, y: r.top + (1 - p.y) / 2 * r.height }; }); }, saltarObra() { if (actuando) { rapido = true; [...tweens].forEach(cerrar); monedas.l.forEach(m => { m.t0 = 0; }); } },
     async actuar(n, a = {}, fin = true) { if (!lista || !robot) { if (a.d) poner(a.d); return; } await cortaGesto(); modo = 'obra'; try { await ahora(async () => { await OBRAS[n](a); if (a.d) poner(a.d); if (typeof a.pct === 'number') llenar(a.pct); if (fin) await volver(); }); } finally { modo = 'hangar'; if (cara !== 'normal' && !caraFija) caraFija = performance.now() + 900; } },
     async combate(v) { if (!lista) return; await cortaGesto(); modo = v ? 'combate' : 'hangar'; if (enemigo && v) enemigo.visible = true; const a = camT, b = v ? 1 : 0; camIr(v ? cuadroDe() : 'hangar', 800); pose(v ? 'carga' : 'reposo', 600); if (v) poneCara('furia'); else poneCara('feliz', 1200); if (a === b) return; if (ciudad && !pausa) { F.rapidez(1); setTimeout(() => F.destello(.9, '#cfe2ff'), 330); } await actua(() => anima(850, k => { camT = mez(a, b, k); colocar(); })); camT = b; colocar(); },
     // Prepara la ciudad y los efectos de a pocos, para que la primera pelea no se trabe
