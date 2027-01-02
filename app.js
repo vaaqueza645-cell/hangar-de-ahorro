@@ -6,6 +6,7 @@ const App = (() => {
   const movil = ios || /Android/.test(navigator.userAgent), instalada = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
   let lista = false, oferta = null;
   const avisa = () => oyen.forEach(f => f());
+  try { ['hangar-llave', 'hangar-charla'].forEach(k => localStorage.removeItem(k)); } catch {} // restos del chat que se quitó
   addEventListener('beforeinstallprompt', e => { e.preventDefault(); oferta = e; avisa(); });
   addEventListener('appinstalled', () => { oferta = null; avisa(); });
   // Se guarda en segundo plano. Si hay una versión nueva, queda lista para la próxima vez que se abra.
@@ -14,7 +15,8 @@ const App = (() => {
     navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(r => {
       // El navegador no siempre revisa solo si hay versión nueva: se le pide al abrir y al volver a la app
       let ultima = 0; const revisa = () => { if (document.hidden || !navigator.onLine || Date.now() - ultima < 6e5) return; ultima = Date.now(); r.update().catch(() => {}); };
-      revisa(); document.addEventListener('visibilitychange', revisa);
+      if (navigator.serviceWorker.controller) revisa(); // en la primera instalación no: esa petición atascaba las siguientes
+      document.addEventListener('visibilitychange', revisa);
     }).catch(() => {});
     navigator.serviceWorker.ready.then(() => { lista = true; avisa(); });
   }
