@@ -432,14 +432,14 @@ const Escena = (() => {
       const x = pt.image.getContext('2d'), m = W / 2, q = x.createLinearGradient(0, 0, W * .4, H); q.addColorStop(0, falta ? '#a52a17' : cel ? '#16716b' : '#ffd35c'); q.addColorStop(1, falta ? '#5c1207' : cel ? '#0c124a' : '#f0a91c'); x.fillStyle = q; x.fillRect(0, 0, W, H); const ink = falta || cel ? '#fff' : '#0c2527'; x.fillStyle = ink; x.textBaseline = 'middle'; x.textAlign = cel ? 'center' : 'left'; const X = cel ? m : 38;
       if (cel) { x.fillStyle = 'rgba(0,0,0,.35)'; x.beginPath(); redon(x, m - 52, 16, 104, 22, 11); x.fill(); } else { x.fillStyle = '#c9861a'; x.beginPath(); redon(x, W - 116, 36, 78, 58, 10); x.fill(); x.strokeStyle = '#ffe9a8'; x.lineWidth = 3; x.strokeRect(W - 98, 36, 42, 58); }
       const Y = cel ? [128, 224, 368, 490] : [56, 128, 222, 300]; x.fillStyle = ink; x.globalAlpha = .85; x.font = `600 ${cel ? 50 : 42}px "Saira","Arial",sans-serif`; x.fillText('Sale de', X, Y[0]); x.globalAlpha = 1; x.fillText(cabe(x, nombre, cel ? W - 36 : W - 76, 88, 56), X, Y[1]);
-      x.fillStyle = falta ? '#ffd6cb' : cel ? '#8ff5e2' : '#0c2527'; x.fillText(cabe(x, PLATA(queda), W - 50, cel ? 156 : 128, 50), X, Y[2]); x.globalAlpha = .85; x.fillStyle = ink; x.font = `600 ${cel ? 50 : 40}px "Saira","Arial",sans-serif`; x.fillText(falta ? 'sin respaldo' : queda < .005 ? 'se terminó' : 'quedan', X, Y[3]); x.globalAlpha = 1; pt.needsUpdate = true;
+      x.fillStyle = falta ? '#ffd6cb' : cel ? '#8ff5e2' : '#0c2527'; x.fillText(cabe(x, PLATA(queda), W - 50, cel ? 156 : 128, 50), X, Y[2]); x.globalAlpha = .85; x.fillStyle = ink; x.font = `600 ${cel ? 50 : 40}px "Saira","Arial",sans-serif`; x.fillText(falta ? 'falta utilidad' : queda < .005 ? 'se terminó' : 'quedan', X, Y[3]); x.globalAlpha = 1; pt.needsUpdate = true;
     };
     f.b = b; f.pt = pt; return f;
   }
   // Paga parte por parte: cada venta muestra cuánto tenía, baja, y si no alcanza entra la siguiente.
   // Va pegado a la cámara, a la derecha, para verse igual en cualquier celular y no tapar a Kusi.
   async function sacar({ lugar, partes = [], falta = 0, alPagar }, n, a, o = {}) {
-    const l = [...partes, ...(falta > .004 ? [{ nombre: 'Sin venta', monto: falta, queda: -falta, falta: true }] : [])]; if (!l.length) return; const cel = lugar !== 'banco', f = hacerPago(lugar), D = Math.max(3, cam.position.length() - 3.4), H = D * Math.tan(cam.fov * pi / 360), W = H * cam.aspect;
+    const l = [...partes, ...(falta > .004 ? [{ nombre: 'En rojo', monto: falta, queda: -falta, falta: true }] : [])]; if (!l.length) return; const cel = lugar !== 'banco', f = hacerPago(lugar), D = Math.max(3, cam.position.length() - 3.4), H = D * Math.tan(cam.fov * pi / 360), W = H * cam.aspect;
     const e0 = Math.min(cel ? W * .68 : W * .96, H * (cel ? .4 : .56)) / (cel ? .94 : 1.4), px = W - e0 * (cel ? .56 : .76) - W * .05, py = H * .22; if (!cam.parent) esc.add(cam); cam.add(f);
     f.pinta(l[0].nombre, l[0].queda + l[0].monto, l[0].falta); alSonar('pop'); const pos = k => { f.position.set(px + (1 - k) * W * 1.2, py - (1 - k) * H * .5, -D); f.rotation.set(-.05, -.2 + (1 - k) * 2.2, (1 - k) * -.5); f.scale.setScalar(e0); }; pos(0);
     await anima(520, k => pos(k), E.rebote); f.b.material.opacity = .45; await esperar(320); const sale = () => f.localToWorld(V(-.1, 0, .2));

@@ -113,15 +113,17 @@ const Logica = (() => {
     return { lista: lista.sort((a, b) => a.vence < b.vence ? -1 : a.vence > b.vence ? 1 : b.monto - a.monto), reserva };
   }
 
-  // De dónde sale el dinero. Cada ingreso es una fuente que se va gastando: primero la venta más antigua que aún tenga
-  // dinero, y si no alcanza se completa con la siguiente. Se sigue el orden en que anotaste, así lo que ya viste no cambia.
+  // De dónde sale el dinero. Cada ingreso es una fuente que se va gastando: primero tus ventas, de la más antigua a la más
+  // nueva; cuando se acaban, tus otros ingresos, y al final lo que ya tenías.
   const NEG = 'negocio', INTERNO = 'Retiro de la empresa', LUGARES = { yape: 'Yape o Plin', banco: 'Banco' }, cent = v => Math.round(num(v) * 100) / 100;
   const MES3 = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'set', 'oct', 'nov', 'dic'];
   // "Venta de 2 Zoids" se muestra como "2 Zoids"; sin detalle, se nombra por su día
   const apodo = m => { const t = String(m.detalle || '').replace(/^ventas? de(l)? /i, '').replace(/ \(ganancia\)$/, '').trim(); return t ? t[0].toUpperCase() + t.slice(1) : `${m.categoria === 'Ventas' ? 'Venta' : m.categoria} del ${Number(m.fecha.slice(8))} ${MES3[m.fecha.slice(5, 7) - 1]}`; };
-  const sacaDe = (fuentes, v) => {
-    const r = []; v = cent(v); const vivas = fuentes.filter(f => f.queda > .004).sort((a, b) => (a.id === 'antes') - (b.id === 'antes') || (a.fecha < b.fecha ? -1 : a.fecha > b.fecha ? 1 : a.n - b.n));
-    for (const f of vivas) { if (v < .005) break; const q = Math.min(f.queda, v); v = cent(v - q); f.queda = cent(f.queda - q); r.push({ id: f.id, nombre: f.nombre, tipo: f.tipo, monto: q, queda: f.queda }); }
+  const turno = f => f.venta ? 0 : f.id === 'antes' ? 2 : 1, porUsar = (a, b) => turno(a) - turno(b) || (a.fecha < b.fecha ? -1 : a.fecha > b.fecha ? 1 : a.n - b.n);
+  // Con 'solo', únicamente de tus utilidades: así salen los gastos desde que hay dos cuentas
+  const sacaDe = (fuentes, v, solo) => {
+    const r = []; v = cent(v); const vivas = fuentes.filter(f => f.queda > .004 && (!solo || f.venta)).sort(porUsar);
+    for (const f of vivas) { if (v < .005) break; const q = Math.min(f.queda, v); v = cent(v - q); f.queda = cent(f.queda - q); r.push({ id: f.id, nombre: f.nombre, tipo: f.tipo, venta: !!f.venta, monto: q, queda: f.queda }); }
     return { partes: r, falta: v };
   };
   // Cuando eliges tú: sale de lo que marcaste. Si después cambiaste algo y ya no alcanza, el resto se completa solo.
@@ -132,60 +134,84 @@ const Logica = (() => {
     for (const p of pide) {
       let q = Math.min(cent(p.monto), v); if (!(q > .004)) continue;
       if (p.id === 'fuera') { fuera = cent(fuera + q); r.push({ id: 'fuera', nombre: AFUERA, tipo: 'fuera', monto: q, queda: 0 }); }
-      else { const f = fuentes.find(f => f.id === p.id); q = f ? cent(Math.min(q, f.queda)) : 0; if (!(q > .004)) continue; f.queda = cent(f.queda - q); r.push({ id: f.id, nombre: f.nombre, tipo: f.tipo, monto: q, queda: f.queda }); }
+      else { let va = 0; for (const f of [p.id, p.id + '+'].map(id => fuentes.find(f => f.id === id))) { const x = f ? cent(Math.min(q - va, f.queda)) : 0; if (!(x > .004)) continue; f.queda = cent(f.queda - x); va = cent(va + x); r.push({ id: f.id, nombre: f.nombre, tipo: f.tipo, venta: !!f.venta, monto: x, queda: f.queda }); } q = va; }
       v = cent(v - q);
     }
     const x = sacaDe(fuentes, v); for (const p of x.partes) { const y = r.find(q => q.id === p.id); if (y) { y.monto = cent(y.monto + p.monto); y.queda = p.queda; } else r.push(p); }
     return { partes: r, falta: x.falta, fuera, elegido: true };
   };
   // El mismo reparto, pero solo para mostrarlo antes de anotar
-  const deDonde = (o, v) => sacaDe(o.fuentes.map(f => ({ ...f })), v);
+  const deDonde = (o, v, solo) => sacaDe(o.fuentes.map(f => ({ ...f })), v, solo);
+  /* Dos cuentas: cada venta devuelve su costo a Negocios y deja su utilidad en Utilidades. Empezaron en cero el día de 'cuentas.desde';
+     las ventas anteriores siguen en el historial, pero ya no suman dinero aquí. */
+  const esNueva = (cfg, m) => !!cfg.cuentas?.desde && String(m.creado || m.fecha) > cfg.cuentas.desde;
   function origenes(cfg, movs, invs) {
-    const cont = Object.values(cfg.conteos || {}).filter(c => c?.desde).sort((a, b) => a.desde < b.desde ? -1 : 1), ev = [];
+    const cont = Object.values(cfg.conteos || {}).filter(c => c?.desde).sort((a, b) => a.desde < b.desde ? -1 : 1), ev = [], ini = cfg.cuentas?.desde || '';
     // Lo anotado después de contar, pero de un día anterior, ya estaba dentro de ese conteo.
-    const cuando = (creado, fecha) => { const t = String(creado || fecha), c = cont.find(c => t > c.desde && fecha < c.dia); return c ? [c.desde, 0] : [t, 2]; };
+    const cuando = (creado, fecha) => { const t = String(creado || fecha), c = cont.find(c => t > c.desde && fecha < c.dia && (!ini || t <= ini || c.desde > ini)); return c ? [c.desde, 0] : [t, 2]; };
     const pon = (creado, fecha, x) => { const [t, k] = cuando(creado, fecha); ev.push({ t, k, fecha, ...x }); };
     for (const m of movs) {
-      const v = cent(m.monto), lugar = LUGARES[m.lugar] ? m.lugar : 'yape'; if (!(v > 0) || m.lugar === NEG) continue; // lo de negocios lleva su propia cuenta
-      if (m.tipo === 'ingreso' && (m.categoria !== INTERNO || m.delNegocio)) pon(m.creado, m.fecha, { entra: true, id: m.id, nombre: m.delNegocio ? 'De tu negocio' : apodo(m), tipo: m.categoria === 'Ventas' ? 'venta' : 'ingreso', v, lugar });
-      else if (m.tipo === 'retiro') pon(m.creado, m.fecha, { entra: true, id: m.id, nombre: m.detalle?.startsWith('De ') ? 'Ahorro ' + m.detalle.replace(/^D/, 'd') : 'Tu ahorro', tipo: 'retiro', v, lugar, para: m.inv });
-      else if (m.tipo === 'gasto' || m.tipo === 'ahorro') pon(m.creado, m.fecha, { id: m.id, v, lugar });
-      else if (m.tipo === 'alnegocio' && !m.nuevo) pon(m.creado, m.fecha, { id: m.id, v, lugar, pide: m.de });
+      const v = cent(m.monto), lugar = LUGARES[m.lugar] ? m.lugar : 'yape'; if (!(v > 0) || (m.lugar === NEG && !esNueva(cfg, m))) continue; // lo de negocios lleva su propia cuenta
+      if (m.tipo === 'ingreso' && (m.categoria !== INTERNO || m.delNegocio)) pon(m.creado, m.fecha, { entra: true, id: m.id, nombre: m.delNegocio ? 'De tu negocio' : apodo(m), tipo: m.categoria === 'Ventas' ? 'venta' : 'ingreso', venta: m.categoria === 'Ventas' || !!m.delNegocio, v, lugar });
+      else if (m.tipo === 'retiro') pon(m.creado, m.fecha, { entra: true, id: m.id, nombre: m.detalle?.startsWith('De ') ? 'Ahorro ' + m.detalle.replace(/^D/, 'd') : 'Tu ahorro', tipo: 'retiro', vuelve: 'ahorro', v, lugar, para: m.inv });
+      else if (m.tipo === 'gasto' || m.tipo === 'ahorro') pon(m.creado, m.fecha, { id: m.id, v, lugar, clase: m.tipo === 'ahorro' ? 'ahorro' : m.cuenta === 'personal' ? 'personal' : 'empresa' });
+      else if (m.tipo === 'alnegocio' && !m.nuevo) pon(m.creado, m.fecha, { id: m.id, v, lugar, pide: m.de, clase: 'negocio' });
     }
-    // Solo depósitos y fondos anotados con su lugar. Los lotes de figuras se pagan con el dinero de reponer, que va aparte.
-    for (const i of invs) if (i.tipo !== 'mercaderia') {
-      if (i.lugar && i.lugar !== NEG && cent(i.monto) > 0) pon(i.creado, i.fecha, { id: 'i:' + i.id, v: cent(i.monto), lugar: i.lugar, pide: i.de });
-      for (const a of aportes(i)) if (a.lugar && a.lugar !== NEG) pon(a.creado, a.fecha, { id: 'i:' + i.id + ':' + a.k, v: cent(a.monto), lugar: a.lugar, pide: a.de });
-      if (i.fin && i.vueltaEn && i.vueltaLugar !== NEG && cent(i.vuelta) > 0) pon(i.vueltaEn, i.fin, { entra: true, id: 'v:' + i.id, nombre: i.nombre, tipo: 'inversion', v: cent(i.vuelta), lugar: i.vueltaLugar || 'yape' });
+    // Solo inversiones anotadas con su lugar. Las figuras pagadas con el dinero de reponer no llevan lugar: eso va aparte.
+    for (const i of invs) {
+      if (i.lugar && i.lugar !== NEG && cent(i.monto) > 0) pon(i.creado, i.fecha, { id: 'i:' + i.id, v: cent(i.monto), lugar: i.lugar, pide: i.de, clase: 'inversion', inv: i.id });
+      for (const a of aportes(i)) if (a.lugar && a.lugar !== NEG) pon(a.creado, a.fecha, { id: 'i:' + i.id + ':' + a.k, v: cent(a.monto), lugar: a.lugar, pide: a.de, clase: 'inversion', inv: i.id });
+      if (i.fin && i.vueltaEn && i.vueltaLugar !== NEG && cent(i.vuelta) > 0) pon(i.vueltaEn, i.fin, { entra: true, id: 'v:' + i.id, nombre: i.nombre, tipo: 'inversion', vuelve: 'inversion', inv: i.id, v: cent(i.vuelta), lugar: i.vueltaLugar || 'yape' });
     }
     for (const c of cont) ev.push({ t: c.desde, k: 1, conteo: c });
+    if (ini) ev.push({ t: ini, k: 3, inicio: true });
     ev.sort((a, b) => a.t < b.t ? -1 : a.t > b.t ? 1 : a.k - b.k || (a.fecha < b.fecha ? -1 : a.fecha > b.fecha ? 1 : (b.entra ? 1 : 0) - (a.entra ? 1 : 0)));
-    const fuentes = [], de = {}; let lugares = null, deudas = [], n = 0;
+    const fuentes = [], de = {}; let lugares = null, deudas = [], n = 0, dos = false;
+    const debe = () => cent(deudas.reduce((t, d) => t + d.r.falta, 0)), aparte = (v, dia) => { let a = fuentes.find(f => f.id === 'antes'); if (!a) fuentes.push(a = { id: 'antes', nombre: 'Lo que ya tenías', tipo: 'antes', fecha: dia, lugar: 'yape', monto: 0, queda: 0, n: n++ }); a.queda = cent(a.queda + v); a.monto = cent(a.monto + v); };
+    // Dinero de tus ventas: cuánto entró, en qué se fue y cuánto queda. 'puso' recuerda cuánto de tus ventas está en cada ahorro o inversión, para devolverlo.
+    const V = { entro: 0, salio: { empresa: 0, personal: 0, ahorro: 0, inversion: 0, negocio: 0, sinAnotar: 0 } }, puso = {}, llave = e => (e.vuelve || e.clase) === 'inversion' ? 'i:' + e.inv : 'ahorro';
+    const sale = (partes, e) => { const q = cent(partes.reduce((t, p) => t + (p.venta ? p.monto : 0), 0)); if (!q) return; V.salio[e.clase] = cent(V.salio[e.clase] + q); if (e.clase === 'ahorro' || e.clase === 'inversion') puso[llave(e)] = cent((puso[llave(e)] || 0) + q); };
+    const quedaV = () => cent(fuentes.reduce((t, f) => t + (f.venta ? f.queda : 0), 0));
     for (const e of ev) {
-      if (e.conteo) {
-        lugares = { yape: cent(e.conteo.yape), banco: cent(e.conteo.banco) }; deudas = [];
-        const hay = cent(lugares.yape + lugares.banco), dif = cent(hay - fuentes.reduce((t, f) => t + f.queda, 0));
-        if (dif < 0) sacaDe(fuentes, -dif); // Se fue sin anotarse: sale de lo más antiguo
-        else if (dif > 0) { let a = fuentes.find(f => f.id === 'antes'); if (!a) fuentes.push(a = { id: 'antes', nombre: 'Lo que ya tenías', tipo: 'antes', fecha: e.conteo.dia, lugar: 'yape', monto: 0, queda: 0, n: n++ }); a.queda = cent(a.queda + dif); a.monto = Math.max(a.monto, a.queda); }
+      if (e.inicio) {
+        // Nuevo inicio: tus utilidades parten de cero. Lo que quedaba de ventas anteriores pasa a 'Lo que ya tenías'.
+        const q = quedaV(), d = debe(); for (const f of fuentes) if (f.venta) { f.queda = 0; f.venta = false; } if (q > .004) aparte(q, e.t.slice(0, 10));
+        for (const k in V.salio) V.salio[k] = 0; for (const k in puso) delete puso[k]; V.entro = 0; deudas = []; dos = true;
+        if (d > .004 && lugares) lugares = { yape: cent(fuentes.reduce((t, f) => t + f.queda, 0)), banco: 0 };
+      } else if (e.conteo) {
+        lugares = { yape: cent(e.conteo.yape), banco: cent(e.conteo.banco) }; if (!dos) deudas = []; // con dos cuentas, lo que está en rojo lo cubre tu próxima utilidad
+        const hay = cent(lugares.yape + lugares.banco), dif = cent(hay + debe() - fuentes.reduce((t, f) => t + f.queda, 0));
+        if (dif < 0) sale(sacaDe(fuentes, -dif).partes, { clase: 'sinAnotar' }); // Se fue sin anotarse
+        else if (dif > 0) aparte(dif, e.conteo.dia);
       } else if (e.entra) {
-        const f = { id: e.id, nombre: e.nombre, tipo: e.tipo, fecha: e.fecha, lugar: e.lugar, monto: e.v, queda: e.v, n: n++ }; fuentes.push(f); if (lugares) lugares[e.lugar] = cent(lugares[e.lugar] + e.v);
-        // Lo que se gastó sin respaldo se cubre con lo primero que entra
-        // (menos lo que sacaste de tu ahorro justo para una inversión)
-        while (!e.para && deudas.length && f.queda > .004) { const d = deudas[0], q = Math.min(f.queda, d.falta); f.queda = cent(f.queda - q); d.falta = cent(d.falta - q); d.partes.push({ id: f.id, nombre: f.nombre, tipo: f.tipo, monto: q, queda: f.queda, despues: true }); if (d.falta < .005) deudas.shift(); }
-      } else { const r = de[e.id] = Array.isArray(e.pide) && e.pide.length ? sacaElegido(fuentes, e.v, e.pide) : sacaDe(fuentes, e.v), sale = cent(e.v - (r.fuera || 0)); r.lugar = e.lugar; if (r.falta > .004) deudas.push(r); if (lugares && sale > .004) { lugares[e.lugar] = cent(lugares[e.lugar] - sale); r.enLugar = lugares[e.lugar]; } }
+        // Lo que vuelve de un ahorro o inversión regresa a tus ventas hasta lo que salió de ellas; el resto es otro dinero
+        const back = e.vuelve ? cent(Math.min(e.v, puso[llave(e)] || 0)) : 0, trozos = back > .004 ? [{ id: e.id, v: back, venta: true }, { id: e.id + '+', v: cent(e.v - back), nombre: e.vuelve === 'inversion' ? 'Ganancia de ' + e.nombre : e.nombre + ', otro dinero' }].filter(x => x.v > .004) : [{ id: e.id, v: e.v, venta: !!e.venta }];
+        if (back > .004) { puso[llave(e)] = cent(puso[llave(e)] - back); V.salio[e.vuelve] = cent(V.salio[e.vuelve] - back); } else if (e.venta) V.entro = cent(V.entro + e.v);
+        if (lugares) lugares[e.lugar] = cent(lugares[e.lugar] + e.v);
+        for (const z of trozos) {
+          const f = { id: z.id, nombre: z.nombre || e.nombre, tipo: e.tipo, venta: !!z.venta, fecha: e.fecha, lugar: e.lugar, monto: z.v, queda: z.v, n: n++ }; fuentes.push(f);
+          // Lo que se gastó sin respaldo se cubre con lo primero que entra
+          // (menos lo que sacaste de tu ahorro justo para una inversión)
+          while (!e.para && deudas.length && f.queda > .004) { const d = deudas.find(d => !d.solo || f.venta); if (!d) break; const q = cent(Math.min(f.queda, d.r.falta)), p = { id: f.id, nombre: f.nombre, tipo: f.tipo, venta: f.venta, monto: q, despues: true }; f.queda = p.queda = cent(f.queda - q); d.r.falta = cent(d.r.falta - q); d.r.partes.push(p); sale([p], d.e); if (d.r.falta < .005) deudas.splice(deudas.indexOf(d), 1); }
+        }
+      } else { const r = de[e.id] = Array.isArray(e.pide) && e.pide.length ? sacaElegido(fuentes, e.v, e.pide) : sacaDe(fuentes, e.v, dos && e.clase !== 'ahorro' && e.clase !== 'inversion' && e.clase !== 'negocio'), va = cent(e.v - (r.fuera || 0)); r.lugar = e.lugar; sale(r.partes, e); if (r.falta > .004) deudas.push({ r, e, solo: dos && (e.clase === 'empresa' || e.clase === 'personal') }); r.enVentas = cent(quedaV() - (dos ? debe() : 0)); if (dos) r.dos = true; if (lugares && va > .004) { lugares[e.lugar] = cent(lugares[e.lugar] - va); r.enLugar = lugares[e.lugar]; } }
     }
-    const vivas = fuentes.filter(f => f.queda > .004).sort((a, b) => (a.id === 'antes') - (b.id === 'antes') || (a.fecha < b.fecha ? -1 : a.fecha > b.fecha ? 1 : a.n - b.n));
-    return { fuentes, vivas, de, lugares, total: cent(vivas.reduce((t, f) => t + f.queda, 0)), sinRespaldo: cent(deudas.reduce((t, d) => t + d.falta, 0)) };
+    const vivas = fuentes.filter(f => f.queda > .004).sort(porUsar);
+    // En rojo: lo que gastaste de más también aparece en su fila, y el total queda en negativo
+    const rojo = dos ? debe() : 0; if (rojo) for (const d of deudas) V.salio[d.e.clase] = cent(V.salio[d.e.clase] + d.r.falta);
+    return { fuentes, vivas, de, lugares, dos, total: cent(vivas.reduce((t, f) => t + f.queda, 0)), sinRespaldo: debe(), ventas: { ...V, queda: cent(quedaV() - rojo), usado: cent(V.entro - quedaV() + rojo) } };
   }
 
   /* Dinero solo para negocios: un fondo con su propio saldo. Entra todo lo de cada venta (costo y ganancia) y de ahí salen
-     mercadería, envíos, publicidad y otros negocios. Parte de lo que contaste y sigue lo que anotaste después con lugar 'negocio'. */
+     mercadería, envíos, publicidad y otros negocios. Parte de lo que contaste y sigue lo que anotaste después con lugar 'negocio'.
+     Desde que hay dos cuentas solo entra el costo de cada venta; la utilidad y los gastos van por Utilidades. */
   function negocio(cfg, movs, invs) {
     const N = cfg.negocio, activo = !!N?.desde, ev = [], de = {}, mios = invs.filter(i => i.tipo === 'mercaderia' || i.tipo === NEG);
     const pon = (creado, fecha, id, v, nombre, clase) => { v = cent(v); if (activo && v && String(creado || fecha) > N.desde) ev.push({ t: String(creado || fecha), fecha, id, v, nombre, clase }); };
     for (const m of movs) {
       if (m.tipo === 'alnegocio') pon(m.creado, m.fecha, m.id, num(m.monto), m.detalle || 'Dinero que metiste', 'entra');
-      else if (m.tipo === 'ingreso' && m.delNegocio) pon(m.creado, m.fecha, m.id, -num(m.monto), 'Te lo pasaste a ti', 'mio');
+      else if (m.tipo === 'ingreso' && m.delNegocio) pon(m.creado, m.fecha, m.id, -num(m.monto), 'Pasaste a Utilidades', 'mio');
+      else if (esNueva(cfg, m)) { if (m.tipo === 'ingreso' && m.categoria === 'Ventas') pon(m.creado, m.fecha, m.id, num(m.costo), 'Costo de ' + apodo(m), 'venta'); }
       else if (m.lugar !== NEG) continue;
       else if (m.tipo === 'ingreso') pon(m.creado, m.fecha, m.id, num(m.monto) + num(m.costo), m.categoria === 'Ventas' ? 'Venta: ' + apodo(m) : apodo(m), 'venta');
       else if (m.tipo === 'gasto') pon(m.creado, m.fecha, m.id, -num(m.monto), m.detalle || m.categoria, 'gasto');
@@ -301,7 +327,7 @@ const Logica = (() => {
   function consejos(e, S) {
     const r = [], p = e.mesActual.personal, em = e.mesActual.empresa, top = o => Object.entries(o).sort((a, b) => b[1] - a[1])[0];
     if (e.dano > .005) r.push(`Te pasaste de tu límite. Guarda ${S(e.dano)} y ${e.meta.robot || 'tu robot'} queda como nuevo.`);
-    const og = e.origen; if (og?.lugares && og.sinRespaldo > .005) r.push(`Hay ${S(og.sinRespaldo)} gastados sin una venta que los cubra. Se cubren con lo próximo que entre.`);
+    const og = e.origen; if ((og?.lugares || og?.dos) && og.sinRespaldo > .005) r.push(og.dos ? `Tus utilidades están en rojo por ${S(og.sinRespaldo)}. Tu próxima utilidad lo cubre.` : `Hay ${S(og.sinRespaldo)} gastados sin una venta que los cubra. Se cubren con lo próximo que entre.`);
     const cuando = n => n === 0 ? 'hoy' : n === 1 ? 'mañana' : `en ${n} días`, ms = e.monstruos || [];
     for (const m of ms.filter(m => m.estado === 'furioso').slice(0, 2)) r.push(`${m.nombre} venció hace ${-m.faltan} ${m.faltan === -1 ? 'día' : 'días'}. Si ya lo pagaste, dale el golpe final.`);
     for (const m of ms.filter(m => m.estado === 'cerca').slice(0, 2)) r.push(`${m.nombre} vence ${cuando(m.faltan)} y te falta apartar ${S(m.queda)}.`);
@@ -332,6 +358,6 @@ const Logica = (() => {
     const n = i >= 0 && dec.length >= 1 && dec.length <= 2 ? Number(t.slice(0, i).replace(/[.,]/g, '') + '.' + dec) : Number(t.replace(/[.,]/g, ''));
     return Math.round(n * 100) / 100;
   }
-  return { TROFEOS, COPAS, trofeoDe, metasVenta, PIEZAS, ATAQUES, MONSTRUOS, bichoDe, programar, periodo, INTERNO, LUGARES, deDonde, origenes, NEG, negocio, ENEMIGOS, RANGOS, calcular, consejos, leerMonto, aportes, puestoEn, planDe, limite, valorInversion, aFecha, deFecha, sumar, dias, mesMas, lunes, diasMes };
+  return { TROFEOS, COPAS, trofeoDe, metasVenta, PIEZAS, ATAQUES, MONSTRUOS, bichoDe, programar, periodo, INTERNO, LUGARES, deDonde, origenes, esNueva, NEG, negocio, ENEMIGOS, RANGOS, calcular, consejos, leerMonto, aportes, puestoEn, planDe, limite, valorInversion, aFecha, deFecha, sumar, dias, mesMas, lunes, diasMes };
 })();
 if (typeof module !== 'undefined') module.exports = Logica;
